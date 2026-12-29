@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#faf9fe">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lumina">
+<title>Lumina · Diamond Painting</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="gem.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="pattern.js"></script>
+<script defer src="gems.js"></script>
+<script defer src="studio.js"></script>
+<script defer src="gpu.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<main id="home">
+ <header><div class="wrap bar">
+    <div class="brand"><img src="gem.svg" alt="">Lumina</div>
+    <div class="row"><button id="help" class="round" data-icon="help" aria-label="Uitleg"></button>
+    <button id="settings" class="round" data-icon="settings" aria-label="Instellingen"></button>
+    <button id="full" class="round" data-icon="full" aria-label="Volledig scherm"></button></div>
+ </div></header>
+ <section class="wrap">
+ <div class="toolbar"><h1>Mijn kunstwerken</h1>
+ <nav id="filter" aria-label="Filter kunstwerken"><button aria-pressed="true">Alle</button><button>Bezig</button><button>Voltooid</button></nav>
+ </div>
+ <div id="gallery">
+  <button id="add">
+    <span id="jewels"><canvas width="440" height="210" aria-hidden="true"></canvas><i data-icon="plus"></i></span>
+    <strong>Kunstwerk toevoegen</strong><span>Uit Foto’s of Bestanden</span>
+  </button>
+ </div>
+ <p id="empty" hidden></p>
+ </section>
+</main>
+<input type="file" id="photo" accept="image/*" hidden>
+<section id="studio" hidden>
+ <div id="desk">
+  <div id="frame" hidden></div><canvas id="surface" hidden aria-hidden="true"></canvas>
+  <canvas id="board" aria-label="Diamond painting"></canvas>
+  <div class="top tools">
+   <div class="pill"><button id="back" data-icon="left" aria-label="Terug naar overzicht"></button>
+   <div id="details"><b id="artName"></b><small id="score"></small></div></div>
+   <div class="pill"><button id="undo" data-icon="undo" aria-label="Laatste diamant terugnemen"></button><button data-icon="eye" id="preview" aria-pressed="false" aria-label="Bekijk alle diamanten"></button><button data-icon="settings" id="options" aria-label="Instellingen"></button></div>
+  </div>
+  <div class="bottom tools">
+   <div class="pill"><button id="out" data-icon="minus" aria-label="Uitzoomen"></button><button id="fit" data-icon="fit" aria-label="Passend maken en rechtzetten"></button><button id="in" data-icon="plus" aria-label="Inzoomen"></button></div>
+   <div class="pill"><button id="locate" data-icon="target" aria-label="Zoek een open rondje van deze kleur"></button></div>
+  </div>
+  <button id="leavePreview" hidden>Voorbeeld sluiten</button>
+ </div>
+ <aside><b>Kleuren</b><div id="colors"></div></aside>
+</section>
+<dialog id="modal"><div class="dialogHead"><h2 id="modalTitle"></h2><button class="round" id="close" data-icon="close" aria-label="Sluiten"></button></div><div id="content"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
