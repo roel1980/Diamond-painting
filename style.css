@@ -12,7 +12,7 @@ button:focus-visible{outline:3px solid #9777ff;outline-offset:1px}
 svg{width:23px;height:23px;flex-shrink:0;display:block}
 #home{height:100%;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(44px + var(--b));background:linear-gradient(150deg,#f6f3ff 0,#fbfaff 51%,#f6f5ff);scrollbar-width:thin}
 .wrap{width:min(90%,1230px);margin:auto}
-header{background:#ffffffed;border-bottom:1px solid var(--stroke);padding-top:var(--t)}
+header{background:white;border-bottom:1px solid var(--stroke);padding-top:var(--t)}
 .bar,.toolbar,.row,.brand,nav,.dialogHead,.tools,.pill{display:flex;align-items:center}
 .bar,.toolbar,.dialogHead,.tools{justify-content:space-between}
 .bar{height:82px}
@@ -58,7 +58,7 @@ nav [aria-pressed=true]{color:white;background:linear-gradient(115deg,#8657f6,#6
 .tools{position:absolute;left:calc(16px + var(--l));right:16px;pointer-events:none;gap:10px}
 .top{top:calc(16px + var(--t))}
 .bottom{bottom:calc(16px + var(--b))}
-.pill{background:#fffffff5;border-radius:28px;box-shadow:0 3px 14px #20104a1a;padding:4px;pointer-events:auto;min-width:0}
+.pill{background:#fff;border-radius:28px;box-shadow:0 3px 14px #20104a1a;padding:4px;pointer-events:auto;min-width:0}
 .pill button{flex:none}
 .pill button[aria-pressed=true]{background:var(--primary);color:white}
 .pill:nth-child(2){flex-shrink:0}
@@ -77,7 +77,7 @@ aside>b{text-align:center;padding:20px 0 15px;border-bottom:1px solid var(--stro
 .swatch span{display:grid;text-align:center;min-width:34px;font-size:18px;font-weight:bold}
 .swatch small{font-size:13px;font-weight:400;color:#5a536d;font-variant-numeric:tabular-nums}
 dialog{border:none;background:white;color:var(--ink);border-radius:26px;padding:24px;width:min(92%,440px);max-height:88%;box-shadow:0 16px 70px #20103b30;overscroll-behavior:contain}
-dialog::backdrop{background:#1c102955;backdrop-filter:blur(5px)}
+dialog::backdrop{background:#1c102955;}
 .dialogHead{gap:8px;margin-bottom:20px}
 h2{font-size:24px;letter-spacing:-.8px;overflow-wrap:anywhere}
 #close{flex:none}
@@ -112,3 +112,25 @@ button svg{pointer-events:none}
 @media(min-width:1001px) and (max-height:900px){
  .toolbar{margin:26px 0 21px}.bar{height:74px}.cover{aspect-ratio:1.55}
 }
+/* Keep the drawing surface edge-to-edge. Only control positions need insets. */
+html{--rail:calc(128px + var(--r));--paper:#eceaf4;--edge:calc(100% - var(--rail))}
+@media(max-width:1000px){html{--rail:calc(111px + var(--r))}}
+@media(max-width:590px){html{--rail:76px}}
+body, #home, #studio{position:fixed;inset:0;width:auto;height:auto}
+body{background:transparent}
+html.painting{background:linear-gradient(to right,var(--paper) var(--edge),white var(--edge))}
+#studio{background-color:var(--paper)}
+aside{width:var(--rail)}
+#studio::before{content:"";position:fixed;z-index:1;pointer-events:none;left:0;right:var(--rail);top:0;height:var(--t);background:var(--paper)}
+#studio .top{z-index:2}
+:fullscreen #studio::before{height:0}
+:fullscreen{--t:0px;--b:0px}
+#account{position:relative;font-size:17px;font-weight:bold}
+#account.connected{background:#e8e1ff;color:#522ab8;border:1px solid #d5c6fd}
+#account.connected::after{content:'';position:absolute;bottom:-1px;right:0;width:10px;height:10px;background:#159464;border:2px solid white;border-radius:50%}
+#account.pending::after{background:#f59b27}
+#content .google{display:flex;gap:12px;align-items:center;justify-content:center;border:1px solid #c9c4d5;background:white;color:#211d32}
+#content .google svg{width:20px;height:20px}
+#content #syncInfo{background:#f5f2fc;padding:14px;border-radius:14px;overflow-wrap:anywhere}
+#content .identity{overflow-wrap:anywhere}
+@media(max-width:410px){.brand{font-size:23px;gap:4px}.brand img{width:32px}.row{gap:4px}}

@@ -55,8 +55,9 @@ function makeRenderer(){
    if(done){
     vec4 next=textureLod(sprites,(vec2(3.+mod(floor(t)+1.,16.),idx)+offset)/span,level);
     color=mix(color,next,fract(t));
-    color.rgb=mix(state.aaa*vec3(.17,.14,.21)+textureLod(sprites,vec2(.5,idx+.5)/span,0.).rgb*.49,color.rgb,color.a);
+    color.rgb=mix(textureLod(sprites,vec2(3.5,idx+.5)/span,0.).rgb*.65,color.rgb,color.a);
    }
+   if(!done && idx!=selected)color.rgb=vec3(color.r);
    pixel=vec4(color.rgb,1.);
   }`);
  const stars=program(`

@@ -9,6 +9,7 @@ function percent(placed,total){
 }
 const board=$('board'),ctx=board.getContext('2d');
 const view={x:0,y:0,s:1,a:0,W:0,H:0,d:1};
+let baseColors=[];
 let art=null,remaining=[],placed=0,atlas,paper,seeds,preview=false,scheduled=false,flash=null;
 const touches=new Map();
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
@@ -76,6 +77,7 @@ function draw(now){
    const i=row*w+col,v=cells[i],filled=preview||done[i];
    let tile=v===selected&&prefs.mark?2:normal,size=1;
    if(filled){
+    ctx.fillStyle=baseColors[v];ctx.fillRect(col,row,1,1);
     const t=seeds[i]+moving*(.8+seeds[i]*.5)+.07*Math.sin(col*.12+row*.16);
     const phase=t-Math.floor(t);
     tile=3+Math.floor(phase*16);
@@ -161,10 +163,15 @@ function undo(){
  const i=art.undo.pop(),v=art.cells[i];
  art.done[i]=0;gpu?.change(i);remaining[v]++;placed--;flash=null;select(v,true);saveArt(art);
 }
+function setStudioMode(value){
+ document.documentElement.classList.toggle('painting',value);
+ document.querySelector('meta[name=theme-color]').content=value?'#eceaf4':'#faf9fe';
+}
 function openStudio(p){
  art=p;placed=0;flash=null;touches.clear();
  remaining=p.palette.map(()=>0);
  const colors=$('colors');colors.replaceChildren();
+ baseColors=p.palette.map(rgb=>mix(rgb,-.26));
  atlas=spriteSheet(p.palette);
  paper=canvas(p.w,p.h);const g=paper.getContext('2d'),img=g.createImageData(p.w,p.h);
  seeds=new Float32Array(p.cells.length);
@@ -172,7 +179,7 @@ function openStudio(p){
  p.cells.forEach((v,i)=>{
   if(p.done[i])placed++;else remaining[v]++;
   rnd=Math.imul(rnd,1664525)+1013904223>>>0;seeds[i]=rnd/4294967296;
-  img.data.set(p.palette[v].map(t=>t*.78),i*4);img.data[4*i+3]=255;
+  img.data.set([245,245,245],i*4);img.data[4*i+3]=255;
  });
  g.putImageData(img,0,0);
  if(!gpu)setupRenderer();gpu?.load();
@@ -182,6 +189,7 @@ function openStudio(p){
   const label=document.createElement('span');label.textContent=marks[j];label.append(document.createElement('small'));
   b.append(c,label);b.onclick=()=>{select(j);saveArt(p,false)};colors.append(b);
  });
+ setStudioMode(true);
  $('artName').textContent=p.name;$('home').hidden=true;$('studio').hidden=false;
  setPreview(false);resize(true);colors.scrollTop=0;select(p.selected,true);
  if(p.camera){
@@ -196,7 +204,9 @@ function rememberView(){
 }
 function exitStudio(){
  rememberView();touches.clear();art=atlas=paper=seeds=flash=null;
+ setStudioMode(false);
  $('studio').hidden=true;$('home').hidden=false;renderGallery();
+ if(profiles.uid())profiles.sync(true);
 }
 function point(e){
  const r=board.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};

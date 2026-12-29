@@ -1,5 +1,6 @@
 'use strict';
 const paths={
+ person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4.7 2.5c-1.3.8-1.7 1.1-1.7 2.5M12 17h.01',
  settings:'M9.6 3.4a1.2 1.2 0 0 1 1.2-1.1h2.4a1.2 1.2 0 0 1 1.2 1.1l.3 1.3 2 1.2 1.3-.5a1.2 1.2 0 0 1 1.6.5l1.2 2.2a1.2 1.2 0 0 1-.3 1.6l-1.1.9v2.8l1.1.9a1.2 1.2 0 0 1 .3 1.6l-1.2 2.2a1.2 1.2 0 0 1-1.6.5l-1.3-.5-2 1.2-.3 1.3a1.2 1.2 0 0 1-1.2 1.1h-2.4a1.2 1.2 0 0 1-1.2-1.1l-.3-1.3-2-1.2-1.3.5a1.2 1.2 0 0 1-1.6-.5l-1.2-2.2a1.2 1.2 0 0 1 .3-1.6l1.1-.9v-2.8l-1.1-.9a1.2 1.2 0 0 1-.3-1.6l1.2-2.2A1.2 1.2 0 0 1 6 5.4l1.3.5 2-1.2zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
  full:'M3 9V4a1 1 0 0 1 1-1h5M15 3h5a1 1 0 0 1 1 1v5M21 15v5a1 1 0 0 1-1 1h-5M9 21H4a1 1 0 0 1-1-1v-5',
@@ -18,7 +19,7 @@ decoration($('jewels').querySelector('canvas'));
 const names=['Bloesem bij Fuji','Toffee in de bloemen','Dansende koi','Langs de kust','Het maanbos','Citroenen van Amalfi'];
 const gallery=new Image();gallery.src='gallery.webp';
 const defaults=names.map((name,j)=>({id:'demo'+j,demo:j,name,updated:0}));
-const items=new Map(defaults.map(p=>[p.id,p]));
+const items=new Map();
 let db,filter=0,busy=false,timer;
 const modal=$('modal'),content=$('content');
 const prefs={finger:false,mark:true,sparkle:!matchMedia('(prefers-reduced-motion: reduce)').matches};
@@ -38,7 +39,7 @@ modal.onclick=e=>{if(e.target===modal){
  const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 }};
 function help(){
- show('Zo werkt Lumina','<p><strong>Kies een kunstwerk</strong><br>Tik op een afbeelding of voeg je eigen foto toe. De app maakt een patroon van circa 15.000 rondjes.</p><p><strong>Leg één diamantje</strong><br>Kies rechts een kleur. Het getal onder het teken geeft aan hoeveel je er nog moet leggen. Tik met je Apple Pencil op een gemarkeerd rondje met hetzelfde teken. De steen klikt op zijn plek.</p><p><strong>Vind je volgende rondje</strong><br>Het vizier rechtsonder zoekt de dichtstbijzijnde vrije plek voor je kleur. Met één vinger verschuif je het werk. Gebruik twee vingers om te zoomen en te draaien.</p><p><strong>Bekijk het resultaat</strong><br>Tik op het oog voor een glinsterend voorbeeld. De knop tussen min en plus zet je werk recht en past het in beeld.</p><p><strong>Op je iPad</strong><br>Open de site in Safari, tik op Deel en kies Zet op beginscherm. Open Lumina via het icoon. Je voortgang blijft lokaal in deze webapp. Maak via de drie puntjes een reservekopie voordat je de app of websitegegevens verwijdert.</p>');
+ show('Zo werkt Lumina','<p><strong>Kies een kunstwerk</strong><br>Tik op een afbeelding of voeg je eigen foto toe. De app maakt een patroon van circa 15.000 rondjes.</p><p><strong>Leg één diamantje</strong><br>Kies rechts een kleur. Het getal onder het teken geeft aan hoeveel je er nog moet leggen. Tik met je Apple Pencil op een gemarkeerd rondje met hetzelfde teken. De steen klikt op zijn plek.</p><p><strong>Vind je volgende rondje</strong><br>Het vizier rechtsonder zoekt de dichtstbijzijnde vrije plek voor je kleur. Met één vinger verschuif je het werk. Gebruik twee vingers om te zoomen en te draaien.</p><p><strong>Bekijk het resultaat</strong><br>Tik op het oog voor een glinsterend voorbeeld. De knop tussen min en plus zet je werk recht en past het in beeld.</p><p><strong>Op je iPad</strong><br>Open de site in Safari, tik op Deel en kies Zet op beginscherm. Open Lumina via het icoon. Gebruik het profielicoon in je overzicht om je werk aan je account te koppelen. Maak via de drie puntjes een reservekopie voordat je de app of websitegegevens verwijdert.</p>');
 }
 function settings(){
  show('Instellingen','');
@@ -48,35 +49,22 @@ function settings(){
   label.append(input);content.append(label);
  }
  content.insertAdjacentHTML('beforeend','<p>Iedere tik legt maximaal één steentje. Met de vingeroptie uit kun je je hand op het scherm laten rusten.</p>');
- if(!art)action('Reservekopie openen',()=>restore());
+ if(!art){action('Mijn account',profiles.panel);action('Reservekopie openen',()=>restore())}
+ if(document.fullscreenEnabled||document.webkitFullscreenEnabled)action(document.fullscreenElement||document.webkitFullscreenElement?'Volledig scherm verlaten':'Volledig scherm',()=>{modal.close();$('full').onclick()});
  action('Hoe werkt Lumina?',help);
 }
 $('settings').onclick=$('options').onclick=settings;$('help').onclick=help;
-$('full').hidden=navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+$('full').hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled)&&(navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
 $('full').onclick=async()=>{
  try{
   if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
   else {const root=document.documentElement;await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)}
  }catch{show('Volledig scherm','<p>Open Lumina in Safari. Tik op <strong>Deel</strong> en kies <strong>Zet op beginscherm</strong>. Open de webapp daarna met het Lumina-icoon.</p>')}
 };
-function init(){
- const req=indexedDB.open('Lumina-Diamond-Painting',1);
- req.onupgradeneeded=()=>req.result.createObjectStore('works',{keyPath:'id'});
- req.onerror=storageWarning;
- req.onsuccess=()=>{
-  db=req.result;db.onversionchange=()=>db.close();
-  const read=db.transaction('works').objectStore('works').getAll();
-  read.onsuccess=()=>{read.result.forEach(p=>items.set(p.id,p));renderGallery()};
-  read.onerror=storageWarning;
- };
-}
 function storageWarning(){notice('Opslaan lukt niet. Bewaar via de drie puntjes een reservekopie van je werk.',0);renderGallery()}
-function saveArt(p,update=true){
+function saveArt(p,update=true,changed=update){
  if(update)p.updated=Date.now();
- items.set(p.id,p);
- try{
-  const tx=db.transaction('works','readwrite');tx.objectStore('works').put(p);tx.onabort=storageWarning;
- }catch{storageWarning()}
+ profiles.save(p,changed);
 }
 function changeFilter(i){
  filter=i;Array.from($('filter').children).forEach((el,j)=>el.setAttribute('aria-pressed',j===i));renderGallery();
@@ -128,7 +116,7 @@ async function start(p){
   if(!p.cells){
    await gallery.decode();const c=canvas(506,506);
    c.getContext('2d').drawImage(gallery,512*(p.demo%3)+3,512*Math.floor(p.demo/3)+3,506,506,0,0,506,506);
-   Object.assign(p,toPattern(c));saveArt(p,false);
+   Object.assign(p,toPattern(c));saveArt(p,false,true);
   }
   openStudio(p);
  }catch(e){console.error(e);notice('Het kunstwerk kon niet worden geopend. Probeer het opnieuw.')}finally{busy=false}
@@ -139,17 +127,17 @@ function nameField(p){
 function manage(p){
  show('Kunstwerk bewerken','');
  const field=nameField(p);
- action('Naam opslaan',()=>{p.name=field.value.trim()||p.name;saveArt(p,false);modal.close();renderGallery()},'primary');
+ action('Naam opslaan',()=>{p.name=field.value.trim()||p.name;saveArt(p,false,true);modal.close();renderGallery()},'primary');
  if(p.cells)action('Reservekopie bewaren',()=>backup(p));
  if(p.done?.some(Boolean))action('Opnieuw beginnen',()=>{
   show('Opnieuw beginnen?','<p>Alle gelegde diamantjes op dit kunstwerk worden weggehaald.</p>');
   action('Annuleren',()=>modal.close());action('Alle steentjes weghalen',()=>{p.done.fill(0);p.undo=[];p.selected=0;p.camera=null;saveArt(p);modal.close();renderGallery()},'danger');
  },'danger');
  if(p.demo===undefined)action('Kunstwerk verwijderen',()=>{
-  show('Kunstwerk verwijderen?','<p>Je verwijdert het patroon en de voortgang van dit kunstwerk van dit apparaat.</p>');
+  show('Kunstwerk verwijderen?',profiles.uid()?'<p>Je verwijdert het patroon en de voortgang uit je account en van je gekoppelde apparaten.</p>':'<p>Je verwijdert het patroon en de voortgang van dit kunstwerk van dit apparaat.</p>');
   action('Annuleren',()=>modal.close());action('Verwijderen',()=>{
    modal.close();
-   try{const tx=db.transaction('works','readwrite');tx.objectStore('works').delete(p.id);tx.oncomplete=()=>{items.delete(p.id);renderGallery()};tx.onabort=storageWarning}catch{storageWarning()}
+   profiles.remove(p)
   },'danger');
  },'danger');
 }
@@ -203,7 +191,7 @@ function restore(){
  };
  input.click();
 }
-try{init()}catch{storageWarning()}
+profiles.init().catch(storageWarning);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.warn);
 // Some touch engines skip a synthetic click immediately following a pinch.
 // Recognise a short tap directly and discard only its duplicate click.
