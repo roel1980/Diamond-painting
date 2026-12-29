@@ -40,8 +40,8 @@ const profiles=(()=>{
  }
  function header(){
   const b=$('account');b.disabled=!ready||signing;
-  if(user)b.textContent=(user.displayName||user.email||'G').slice(0,1).toUpperCase();
-  else b.innerHTML=icon('person');
+  if(user)$('avatar').textContent=(user.displayName||user.email||'G').slice(0,1).toUpperCase();
+  else $('avatar').innerHTML=icon('person');
   b.classList.toggle('connected',!!user);
   b.classList.toggle('pending',!!user&&!!(error||pending().length||loading||!lastSync));
   b.title='Mijn account · '+status();b.setAttribute('aria-label',b.title);
@@ -332,6 +332,14 @@ const profiles=(()=>{
    }catch{auth=null}
   }
   await switchProfile(auth?.currentUser||null);
+  function openRequestedAccount(){
+   if(location.hash!=='#account'||!ready)return;
+   window.history.replaceState(null,'',location.pathname+location.search);
+   if(art)exitStudio();
+   panel();
+  }
+  openRequestedAccount();
+  window.addEventListener('hashchange',openRequestedAccount);
   if(auth)sdk.onAuthStateChanged(auth,next=>{
    if(!signing&&ready&&(next?.uid||null)!==(uid()||null))switchProfile(next).catch(storageWarning);
   });

@@ -39,7 +39,7 @@ modal.onclick=e=>{if(e.target===modal){
  const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 }};
 function help(){
- show('Zo werkt Lumina','<p><strong>Kies een kunstwerk</strong><br>Tik op een afbeelding of voeg je eigen foto toe. De app maakt een patroon van circa 15.000 rondjes.</p><p><strong>Leg één diamantje</strong><br>Kies rechts een kleur. Het getal onder het teken geeft aan hoeveel je er nog moet leggen. Tik met je Apple Pencil op een gemarkeerd rondje met hetzelfde teken. De steen klikt op zijn plek.</p><p><strong>Vind je volgende rondje</strong><br>Het vizier rechtsonder zoekt de dichtstbijzijnde vrije plek voor je kleur. Met één vinger verschuif je het werk. Gebruik twee vingers om te zoomen en te draaien.</p><p><strong>Bekijk het resultaat</strong><br>Tik op het oog voor een glinsterend voorbeeld. De knop tussen min en plus zet je werk recht en past het in beeld.</p><p><strong>Op je iPad</strong><br>Open de site in Safari, tik op Deel en kies Zet op beginscherm. Open Lumina via het icoon. Gebruik het profielicoon in je overzicht om je werk aan je account te koppelen. Maak via de drie puntjes een reservekopie voordat je de app of websitegegevens verwijdert.</p>');
+ show('Zo werkt Lumina','<p><strong>Kies een kunstwerk</strong><br>Tik op een afbeelding of voeg je eigen foto toe. De app maakt een patroon van circa 15.000 rondjes.</p><p><strong>Leg één diamantje</strong><br>Kies rechts een kleur. Het getal onder het teken geeft aan hoeveel je er nog moet leggen. Tik met je Apple Pencil op een gemarkeerd rondje met hetzelfde teken. De steen klikt op zijn plek.</p><p><strong>Vind je volgende rondje</strong><br>Het vizier rechtsonder zoekt de dichtstbijzijnde vrije plek voor je kleur. Met één vinger verschuif je het werk. Gebruik twee vingers om te zoomen en te draaien.</p><p><strong>Bekijk het resultaat</strong><br>Tik op het oog voor een glinsterend voorbeeld. De knop tussen min en plus zet je werk recht en past het in beeld.</p><p><strong>Op je iPad</strong><br>Open de site in Safari, tik op Deel en kies Zet op beginscherm. Open Lumina via het icoon. Gebruik Mijn account in je overzicht om je werk aan je account te koppelen. Maak via de drie puntjes een reservekopie voordat je de app of websitegegevens verwijdert.</p>');
 }
 function settings(){
  show('Instellingen','');
@@ -49,7 +49,8 @@ function settings(){
   label.append(input);content.append(label);
  }
  content.insertAdjacentHTML('beforeend','<p>Iedere tik legt maximaal één steentje. Met de vingeroptie uit kun je je hand op het scherm laten rusten.</p>');
- if(!art){action('Mijn account',profiles.panel);action('Reservekopie openen',()=>restore())}
+ if(art)action('Mijn account',()=>{exitStudio();profiles.panel()});
+ else{action('Mijn account',profiles.panel);action('Reservekopie openen',()=>restore())}
  if(document.fullscreenEnabled||document.webkitFullscreenEnabled)action(document.fullscreenElement||document.webkitFullscreenElement?'Volledig scherm verlaten':'Volledig scherm',()=>{modal.close();$('full').onclick()});
  action('Hoe werkt Lumina?',help);
 }
@@ -192,12 +193,28 @@ function restore(){
  input.click();
 }
 profiles.init().catch(storageWarning);
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.warn);
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ const hadController=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(hadController)$('updateReady').hidden=false;
+ });
+ $('updateReady').onclick=()=>location.reload();
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+  let lastCheck=Date.now();
+  document.addEventListener('visibilitychange',()=>{
+   if(!document.hidden&&navigator.onLine&&Date.now()-lastCheck>60000){
+    lastCheck=Date.now();reg.update().catch(()=>{});
+   }
+  });
+ }).catch(console.warn);
+}
 // Some touch engines skip a synthetic click immediately following a pinch.
 // Recognise a short tap directly and discard only its duplicate click.
 {
  const starts=new Map(),recent=new WeakMap();
- const control=e=>e.target.closest('#studio button');
+ // Let the browser open Settings on click. Opening a dialog on pointerup
+ // can redirect the following tap to its backdrop and close it immediately.
+ const control=e=>e.target.closest('#studio button:not(#options)');
  document.addEventListener('pointerdown',e=>{
   const button=control(e);
   if(button&&e.pointerType!=='mouse')starts.set(e.pointerId,{button,x:e.clientX,y:e.clientY});

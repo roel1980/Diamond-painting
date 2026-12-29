@@ -134,3 +134,17 @@ aside{width:var(--rail)}
 #content #syncInfo{background:#f5f2fc;padding:14px;border-radius:14px;overflow-wrap:anywhere}
 #content .identity{overflow-wrap:anywhere}
 @media(max-width:410px){.brand{font-size:23px;gap:4px}.brand img{width:32px}.row{gap:4px}}
+#account{display:flex;width:auto;padding:0 16px 0 12px;gap:8px;align-items:center;justify-content:center;white-space:nowrap;font-size:15px;color:#5a32bf;border-color:#ded5fb;background:#f3efff;border-radius:26px}
+#avatar{display:grid;place-items:center}
+#account.connected #avatar{background:#6936d3;color:white;width:27px;height:27px;border-radius:50%}
+#account.connected::after{right:1px}
+#updateReady{display:block;margin:16px auto 0;padding:12px 18px;font-size:14px;color:#522ab8;border:1px solid #d5c6fd;background:white;border-radius:24px}
+@media(max-width:530px){
+ .bar{flex-wrap:wrap;height:auto;min-height:70px;padding:8px 0;gap:4px}
+ .bar .row{margin-left:auto;max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+ .bar .brand{font-size:21px;gap:3px}.bar .brand img{width:26px}
+ .bar .row .round{height:36px;width:36px}
+ #account{gap:4px;font-size:13px;padding:0 10px 0 7px}
+ #avatar svg{width:18px;height:18px}
+}
+@media(max-width:380px){.bar .brand img{display:none}#account:not(.connected) #avatar{display:none}}
