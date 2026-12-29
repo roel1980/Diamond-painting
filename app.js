@@ -51,16 +51,51 @@ function settings(){
  content.insertAdjacentHTML('beforeend','<p>Iedere tik legt maximaal één steentje. Met de vingeroptie uit kun je je hand op het scherm laten rusten.</p>');
  if(art)action('Mijn account',()=>{exitStudio();profiles.panel()});
  else{action('Mijn account',profiles.panel);action('Reservekopie openen',()=>restore())}
- if(document.fullscreenEnabled||document.webkitFullscreenEnabled)action(document.fullscreenElement||document.webkitFullscreenElement?'Volledig scherm verlaten':'Volledig scherm',()=>{modal.close();$('full').onclick()});
+ if(canExpand)action(expanded()?'Volledig scherm verlaten':'Volledig scherm',()=>{modal.close();$('full').onclick()});
  action('Hoe werkt Lumina?',help);
 }
 $('settings').onclick=$('options').onclick=settings;$('help').onclick=help;
-$('full').hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled)&&(navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
+const root=document.documentElement;
+const installed=!!navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+const canExpand=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const expanded=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+let autoExpand=installed&&!!navigator.standalone;
+root.classList.toggle('installed',installed);
+if(installed){
+ // Only correct a full-width window that is short by one known system
+ // inset. Never stretch a split view or a resized window to screen size.
+ function measureDisplay(){
+  const {width,height}=screen;
+  const h=width===innerWidth?height:height===innerWidth?width:0;
+  const missing=h-innerHeight;
+  const style=getComputedStyle(root);
+  const insets=['--t','--b'].map(key=>parseFloat(style.getPropertyValue(key)));
+  const matches=insets.some(n=>n>0&&Math.abs(n-missing)<=1);
+  if(missing>0&&matches)root.style.setProperty('--installed-height',h+'px');
+  else root.style.removeProperty('--installed-height');
+ }
+ let frame;
+ function measureSoon(){cancelAnimationFrame(frame);frame=requestAnimationFrame(measureDisplay)}
+ for(const event of ['resize','orientationchange','pageshow','fullscreenchange','webkitfullscreenchange'])
+  window.addEventListener(event,measureSoon);
+ window.visualViewport?.addEventListener('resize',measureSoon);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)measureSoon()});
+ measureDisplay();
+}
+async function expand(){
+ if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+ else await root.webkitRequestFullscreen();
+}
+$('full').hidden=!canExpand&&installed;
 $('full').onclick=async()=>{
  try{
-  if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
-  else {const root=document.documentElement;await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)}
- }catch{show('Volledig scherm','<p>Open Lumina in Safari. Tik op <strong>Deel</strong> en kies <strong>Zet op beginscherm</strong>. Open de webapp daarna met het Lumina-icoon.</p>')}
+  if(expanded()){
+   autoExpand=false;
+   await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  }else await expand();
+ }catch{
+  show('Volledig scherm',installed?'<p>iPadOS heeft volledig scherm niet toegestaan. Je kunt gewoon verder schilderen.</p>':'<p>Open Lumina in Safari, tik op <strong>Deel</strong> en kies <strong>Zet op beginscherm</strong>. Open de webapp daarna met het Lumina-icoon.</p>');
+ }
 };
 function storageWarning(){notice('Opslaan lukt niet. Bewaar via de drie puntjes een reservekopie van je werk.',0);renderGallery()}
 function saveArt(p,update=true,changed=update){
@@ -113,6 +148,9 @@ function renderGallery(){
 }
 async function start(p){
  if(busy)return;busy=true;
+ // Use the tap on the artwork before any asynchronous image decoding.
+ // If iPadOS declines, the edge-to-edge layout still works independently.
+ if(autoExpand&&canExpand&&!expanded())expand().catch(()=>{});
  try{
   if(!p.cells){
    await gallery.decode();const c=canvas(506,506);

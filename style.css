@@ -3,14 +3,14 @@
 :root{--ink:#221c3d;--primary:#7040de;--muted:#746d8b;--stroke:#e8e4f2;--shadow:0 3px 8px #2c196707,0 7px 25px #35245d09;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--r:env(safe-area-inset-right,0px);--l:env(safe-area-inset-left,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 [hidden]{display:none!important}
-body,html{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;color:var(--ink);background:#faf9fe;font:16px DM,-apple-system,sans-serif;-webkit-user-select:none;user-select:none}
+body,html{width:100%;height:100vh;height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none;color:var(--ink);background:#faf9fe;font:16px DM,-apple-system,sans-serif;-webkit-user-select:none;user-select:none}
 button,input{font:inherit;color:inherit}
 button{border:0;cursor:pointer;background:none;padding:0;touch-action:manipulation;transition:background .16s,transform .15s,box-shadow .16s}
 button:active{transform:scale(.966)}
 button:disabled{opacity:.38;cursor:default}
 button:focus-visible{outline:3px solid #9777ff;outline-offset:1px}
 svg{width:23px;height:23px;flex-shrink:0;display:block}
-#home{height:100%;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(44px + var(--b));background:linear-gradient(150deg,#f6f3ff 0,#fbfaff 51%,#f6f5ff);scrollbar-width:thin}
+#home{overflow:auto;overscroll-behavior:contain;padding-bottom:calc(44px + var(--b));background:linear-gradient(150deg,#f6f3ff 0,#fbfaff 51%,#f6f5ff);scrollbar-width:thin}
 .wrap{width:min(90%,1230px);margin:auto}
 header{background:white;border-bottom:1px solid var(--stroke);padding-top:var(--t)}
 .bar,.toolbar,.row,.brand,nav,.dialogHead,.tools,.pill{display:flex;align-items:center}
@@ -52,7 +52,7 @@ nav [aria-pressed=true]{color:white;background:linear-gradient(115deg,#8657f6,#6
  #add:hover{border-color:var(--primary)}
  .round:hover,.more:hover,.pill button:hover,.swatch:hover{background:#f1edfc;color:var(--primary)}
 }
-#studio{height:100%;display:flex;background-color:#eceaf4;background-image:radial-gradient(#d9d6e5 .85px,transparent 1px);background-size:16px 16px}
+#studio{display:flex;background-color:var(--paper);background-image:radial-gradient(#d9d6e5 .85px,transparent 1px);background-size:16px 16px}
 #desk{flex:1;min-width:0;position:relative;overflow:hidden;touch-action:none}
 #board{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .tools{position:absolute;left:calc(16px + var(--l));right:16px;pointer-events:none;gap:10px}
@@ -116,15 +116,15 @@ button svg{pointer-events:none}
 html{--rail:calc(128px + var(--r));--paper:#eceaf4;--edge:calc(100% - var(--rail))}
 @media(max-width:1000px){html{--rail:calc(111px + var(--r))}}
 @media(max-width:590px){html{--rail:76px}}
-body, #home, #studio{position:fixed;inset:0;width:auto;height:auto}
-body{background:transparent}
+/* A fixed bottom edge on iPad can stop a status-bar height short.
+   Give the home-screen app a full-height containing block instead.
+   Only buttons and scroll padding use the system insets. */
+body{position:relative;background:transparent}
+#home,#studio{position:absolute;inset:0}
+html.installed,html.installed body{height:100vh;height:max(100vh,var(--installed-height,0px))}
 html.painting{background:linear-gradient(to right,var(--paper) var(--edge),white var(--edge))}
-#studio{background-color:var(--paper)}
 aside{width:var(--rail)}
-#studio::before{content:"";position:fixed;z-index:1;pointer-events:none;left:0;right:var(--rail);top:0;height:var(--t);background:var(--paper)}
 #studio .top{z-index:2}
-:fullscreen #studio::before{height:0}
-:fullscreen{--t:0px;--b:0px}
 #account{position:relative;font-size:17px;font-weight:bold}
 #account.connected{background:#e8e1ff;color:#522ab8;border:1px solid #d5c6fd}
 #account.connected::after{content:'';position:absolute;bottom:-1px;right:0;width:10px;height:10px;background:#159464;border:2px solid white;border-radius:50%}
