@@ -89,7 +89,7 @@ function draw(now){
  const glints=[],normal=s<13?0:1;
  for(let row=top;row<bottom;row++){
   for(let col=left;col<right;col++){
-   const i=row*w+col,v=cells[i],filled=done[i];
+   const i=row*w+col,v=(art.ink||cells)[i],filled=done[i];
    let tile=v===selected&&highlightEnabled()?2:normal;
    if(filled){
     ctx.fillStyle=baseColors[v];ctx.fillRect(col,row,1,1);
@@ -122,6 +122,8 @@ function highlightEnabled(){return prefs.mark&&!prefs.hardcore}
 function canReplay(p){return !!p?.cells?.length&&p.undo?.length===p.cells.length&&p.done?.length===p.cells.length&&p.done.every(Boolean)}
 function updateTools(){
  const finished=placed===art.cells.length;
+ $('undoPill').hidden=!prefs.hardcore;
+ $('undo').disabled=!art.undo.length;
  $('locator').hidden=prefs.hardcore||finished;
  $('locate').disabled=prefs.hardcore||!remaining[art.selected];
  $('replayPill').hidden=!finished||!canReplay(art);
@@ -132,12 +134,14 @@ function updateScores(changed){
  const buttons=$('colors').children;
  function updateColor(j){
   const b=buttons[j];
-  const complete=remaining[j]===0;
+  const complete=!prefs.hardcore&&remaining[j]===0;
   b.classList.toggle('complete',complete);
   b.setAttribute('aria-disabled',complete);
   b.setAttribute('aria-pressed',!complete&&j===art.selected);
-  b.querySelector('small').textContent=complete?'✓':fmt(remaining[j]);
-  b.setAttribute('aria-label','Color '+marks[j]+(complete?', completed':', '+fmt(remaining[j])+' left'));
+  const count=b.querySelector('small');
+  count.hidden=prefs.hardcore;
+  count.textContent=prefs.hardcore?'':complete?'✓':fmt(remaining[j]);
+  b.setAttribute('aria-label','Color '+marks[j]+(prefs.hardcore?'':complete?', completed':', '+fmt(remaining[j])+' left'));
  }
  if(changed!==undefined)updateColor(changed);
  else for(let j=0;j<buttons.length;j++)updateColor(j);
@@ -198,27 +202,42 @@ function placementBurst(col,row,index){
  bursts.append(cluster);
 }
 function place(x,y){
- if(!art||!remaining[art.selected])return;
+ if(!art||(!prefs.hardcore&&!remaining[art.selected]))return;
  const pt=local(x,y),{w,h,cells,done,selected}=art;
  let col=Math.floor(pt.x),row=Math.floor(pt.y);
  if(col<0||row<0||col>=w||row>=h)return;
  const i=row*w+col;
  if(done[i])return;
- if(cells[i]!==selected){
-  if(view.s<13)notice(prefs.hardcore?'Zoom in to see the symbols.':'Zoom in or tap the target to find color '+marks[selected]+'.');
+ const target=cells[i];
+ if(!prefs.hardcore&&target!==selected){
+  if(view.s<13)notice('Zoom in or tap the target to find color '+marks[selected]+'.');
   return;
  }
- done[i]=1;gpu?.change(i);art.undo.push(i);placed++;remaining[selected]--;
+ // Only allocate the extra grid on the first non-matching placement.
+ // Its empty cells always carry the original symbol for both renderers.
+ if(target!==selected&&!art.ink)art.ink=cells.slice();
+ if(art.ink)art.ink[i]=selected;
+ done[i]=1;gpu?.change(i);art.undo.push(i);placed++;remaining[target]--;
  flash=null;
  placementBurst(col,row,i);
- if(!remaining[selected]){
-  if(placed===cells.length){notice('Complete! All '+fmt(placed)+' diamonds are in place.');fit()}
-  else notice('Color '+marks[selected]+' complete. Choose another color.')
- }
- updateScores(selected);redraw();saveArt(art);
+ if(placed===cells.length){notice('Complete! All '+fmt(placed)+' diamonds are in place.');fit()}
+ else if(!prefs.hardcore&&!remaining[selected])notice('Color '+marks[selected]+' complete. Choose another color.');
+ updateScores(target);redraw();saveArt(art);
  if(placed===cells.length)finale.start();
 }
+function undoPlacement(){
+ if(!art||!prefs.hardcore||!art.undo.length)return;
+ const i=art.undo.pop(),target=art.cells[i];
+ if(placed===art.cells.length){finale.stop();$('toast').hidden=true}
+ art.done[i]=0;placed--;remaining[target]++;
+ if(art.ink)art.ink[i]=target;
+ if(!placed)delete art.ink;
+ gpu?.change(i);bursts.replaceChildren();flash=null;
+ updateScores(target);redraw();saveArt(art);
+}
+$('undo').onclick=undoPlacement;
 function setStudioMode(value){
+ resetPen();
  if(!value)finale.stop();
  bursts.replaceChildren();
  document.documentElement.classList.toggle('painting',value);
@@ -245,7 +264,7 @@ function openStudio(p){
   const b=document.createElement('button');b.className='swatch';
   const c=canvas(112,112);gem(c.getContext('2d'),56,56,54,rgb,j*.137);
   const label=document.createElement('span');label.textContent=marks[j];label.append(document.createElement('small'));
-  b.append(c,label);b.onclick=()=>{if(remaining[j]){select(j);saveArt(p,false)}};colors.append(b);
+  b.append(c,label);b.onclick=()=>{if(prefs.hardcore||remaining[j]){select(j);saveArt(p,false)}};colors.append(b);
  });
  setStudioMode(true);
  $('artName').textContent=artTitle(p);$('home').hidden=true;$('studio').hidden=false;
@@ -276,18 +295,59 @@ function pair(){
 // A Pencil contact can arrive as a pointer, a stylus touch, or both.
 // Pair only the two reports of the same active contact, never successive
 // taps by time or distance. Moving or lifting the pen never places a stone.
-let penContact=null,penTime=-Infinity;
+let penContact=null,penTime=-Infinity,handPointer=null,spaceHeld=false,squeezed=false;
+const hand=$('panHold');
+function panHeld(){return squeezed||spaceHeld||handPointer!==null}
+function refreshPan(){
+ hand.setAttribute('aria-pressed',String(panHeld()));
+}
+function resetPen(){
+ penContact=null;handPointer=null;spaceHeld=squeezed=false;refreshPan();
+}
+// The native iPad host forwards continuous UIPencilInteraction phases.
+// Safari has no supported Pencil squeeze callback. Its controls are momentary too.
+window.luminaPencilSqueeze=held=>{
+ squeezed=held===true&&!!art&&!document.hidden&&!document.querySelector('dialog[open]');
+ refreshPan();
+};
+hand.onpointerdown=e=>{
+ if(!art||e.button!==0||handPointer!==null)return;
+ e.preventDefault();hand.setPointerCapture(e.pointerId);handPointer=e.pointerId;refreshPan();
+};
+hand.onpointerup=hand.onpointercancel=hand.onlostpointercapture=e=>{
+ if(handPointer===e.pointerId){handPointer=null;refreshPan()}
+};
+hand.oncontextmenu=e=>e.preventDefault();
+window.addEventListener('keydown',e=>{
+ if(e.code!=='Space'||!art||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
+ e.preventDefault();spaceHeld=true;refreshPan();
+});
+window.addEventListener('keyup',e=>{
+ if(e.code==='Space'){spaceHeld=false;refreshPan()}
+});
+window.addEventListener('blur',resetPen);
+window.addEventListener('pagehide',resetPen);
 function penDown(source,id,event){
  if(!art)return;
  if(penContact&&penContact[source]===undefined){
   penContact[source]=id;
   return;
  }
- penContact={[source]:id};
+ const p=point(event);
+ penContact={[source]:id,last:p};
  penTime=performance.now();
  touches.clear();
- const p=point(event);
- place(p.x,p.y);
+ if(!panHeld())place(p.x,p.y);
+}
+function penMove(source,id,event){
+ if(!art||penContact?.[source]!==id)return;
+ // Prefer pointer coordinates if WebKit also sends stylus touches.
+ if(source==='touch'&&penContact.pointer!==undefined)return;
+ const p=point(event),previous=penContact.last;
+ penContact.last=p;
+ if(!panHeld())return;
+ view.x+=p.x-previous.x;view.y+=p.y-previous.y;
+ constrain();redraw();
 }
 function penEnd(source,id){
  if(penContact?.[source]===id)penContact=null;
@@ -297,10 +357,11 @@ function penEnd(source,id){
 function handleTouch(e){
  if(!art)return;
  if(e.cancelable)e.preventDefault();
- if(e.type==='touchmove')return;
+
  for(const t of e.changedTouches){
   if(t.target!==board||t.touchType!=='stylus')continue;
   if(e.type==='touchstart')penDown('touch',t.identifier,t);
+  else if(e.type==='touchmove')penMove('touch',t.identifier,t);
   else penEnd('touch',t.identifier);
  }
 }
@@ -320,7 +381,7 @@ board.onpointerdown=e=>{
  if(touches.size>1)for(const t of touches.values())t.tap=false;
 };
 board.onpointermove=e=>{
- if(e.pointerType==='pen')return;
+ if(e.pointerType==='pen'){penMove('pointer',e.pointerId,e);return}
  const t=touches.get(e.pointerId);if(!art||!t)return;
  const p=point(e);
  if(touches.size>=2){
@@ -341,7 +402,7 @@ board.onpointercancel=e=>{
  if(e.pointerType==='pen')penEnd('pointer',e.pointerId);
  touches.delete(e.pointerId);
 };
-board.onlostpointercapture=e=>touches.delete(e.pointerId);
+board.onlostpointercapture=e=>{if(e.pointerType==='pen')penEnd('pointer',e.pointerId);touches.delete(e.pointerId)};
 board.oncontextmenu=e=>e.preventDefault();
 board.addEventListener('wheel',e=>{e.preventDefault();const p=point(e);zoom(Math.exp(-e.deltaY*.003),p.x,p.y)},{passive:false});
 for(const type of ['gesturestart','gesturechange','gestureend'])document.addEventListener(type,e=>e.preventDefault(),{passive:false});
@@ -350,4 +411,4 @@ $('in').onclick=()=>zoom(1.6);$('out').onclick=()=>zoom(1/1.6);
 $('back').onclick=exitStudio;
 $('replay').onclick=()=>replay.open(art);
 window.addEventListener('pagehide',rememberView);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){penContact=null;touches.clear();rememberView()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){resetPen();touches.clear();rememberView()}});

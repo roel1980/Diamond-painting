@@ -18,7 +18,9 @@ Select a symbol and tap a matching circle with Apple Pencil. Each tap places one
 
 Drag with one finger. Pinch or rotate with two. The target finds a remaining spot. The button between minus and plus fits the artwork on screen. Under **Settings**, enable **Left-handed mode** to put the palette on the right, or leave it off for the left. You can also enable finger placement and toggle highlights, placement sparkles and movement sparkles independently.
 
-**Hardcore mode** is off by default. It temporarily disables canvas highlights and hides the target. Turning it off restores your previous highlight preference.
+**Hardcore mode** is off by default. All colors remain available. Place a diamond on any empty symbol. Counts, checkmarks, highlighting and the target are hidden. The bottom-right **Undo** button removes one placement at a time, including after reopening the painting. A full board unlocks Replay regardless of the colors used. Switching modes retains your work and restores your previous highlight preference.
+
+Hold the hand button with a finger or hold the space bar while dragging with Apple Pencil to pan in Safari. Lifting the finger or releasing the key ends panning. Normal Pencil taps still place one diamond each. An optional iPad host can pass continuous Apple Pencil Pro squeeze phases to the same control.
 
 ## Finish and replay
 
@@ -30,7 +32,7 @@ Placing the last diamond launches a short fireworks display. Mute it under **Set
 
 Lumina saves work in IndexedDB and caches the application for offline use. **My account** lets you sign in with Google and copy local artwork to your account. Signing out returns to the local copies. Use the three dots in the gallery to save a backup. Keep your original photo separately.
 
-Pattern files use version 1 and include a title, dimensions, RGB palette, row-major zero-based cell indices, the placement history in `undo` and the selected index. A new pattern starts with an empty history. The file format is shared between backups and new patterns.
+Pattern files use version 1 and include a title, dimensions, RGB palette, row-major zero-based cell indices, the placement history in `undo` and the selected index. Optional `ink` stores the actual palette index per cell for custom placements, leaving the original pattern intact. A new pattern starts with an empty history. The file format is shared between backups and new patterns.
 
 ## Development
 

@@ -13,7 +13,7 @@ const replay=(()=>{
  new ResizeObserver(fitMovie).observe(sheet.parentElement);
  function makeSheet(p){
   // Paint tiny pre-rendered facets once per color and lighting angle.
-  const {w,h,cells,palette}=p,order=p.undo.slice();
+  const {w,h,palette}=p,cells=(p.ink||p.cells).slice(),order=p.undo.slice();
   const tile=Math.max(1,Math.min(64,Math.floor(2048/Math.max(w,h))));
   // Cache only small pixel tiles, never a frame for each placement.
   const stamp=canvas(tile,tile),g=stamp.getContext('2d',{willReadFrequently:true});
@@ -77,7 +77,7 @@ const replay=(()=>{
  window.addEventListener('pagehide',close);
  function open(p){
   if(dialog.open||!canReplay(p))return;
-  finale.stop();touches.clear();penContact=null;
+  finale.stop();touches.clear();resetPen();
   $('movieName').textContent=artTitle(p);
   elapsed=0;session=makeSheet(p);dialog.showModal();fitMovie();play();
  }

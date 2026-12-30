@@ -60,7 +60,7 @@ const profiles=(()=>{
   })[e?.code]||'Sync failed. Your work is safe on this device. Please try again.';
  }
  // The immutable pattern includes the gallery image. Only the compact
- // placement order, name and revision are sent on subsequent writes.
+ // placement order, custom colors, name and revision are sent on subsequent writes.
  function encode(bytes){
   let binary='';
   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
@@ -91,11 +91,19 @@ const profiles=(()=>{
   if(thumb.length>650000)thumb=patternPreview(p);
   return JSON.stringify({w:p.w,h:p.h,palette:p.palette,cells:encode(p.cells),thumb});
  }
+ // The model never changes. A separate optional color layer travels with moves.
+ function colorsOf(p){return p.ink?encode(p.ink):''}
+ function readColors(data,p){
+  if(!data)return null;
+  const ink=decode(data);
+  if(ink.length!==p.cells.length||ink.some(c=>c>=p.palette.length))invalid();
+  return ink;
+ }
  function unpack(id,d){
   if(!/^(demo[0-5]|photo-[a-zA-Z0-9-]+)$/.test(id)||typeof d.rev!=='string')invalid();
   if(d.deleted)return {id,deleted:true,rev:d.rev};
   if(typeof d.name!=='string'||!Number.isFinite(d.updated))invalid();
-  const p={id,name:d.name.slice(0,70),updated:d.updated,rev:d.rev,base:d.moves,baseName:d.name};
+  const p={id,name:d.name.slice(0,70),updated:d.updated,rev:d.rev,base:d.moves,baseInk:d.ink||'',baseName:d.name};
   if(id.startsWith('demo'))p.demo=Number(id[4]);
   if(!d.model&&p.demo!==undefined)return p;
   const {w,h,palette,cells,thumb}=JSON.parse(d.model);
@@ -104,12 +112,10 @@ const profiles=(()=>{
   if(grid.length!==w*h||grid.some(v=>v>=palette.length))invalid();
   const undo=moves(d.moves,w*h),done=new Uint8Array(w*h);undo.forEach(i=>done[i]=1);
   Object.assign(p,{w,h,palette,cells:grid,done,undo,selected:0});
+  p.ink=readColors(d.ink,p);
+  if(p.ink)grid.forEach((v,i)=>{if(!done[i])p.ink[i]=v});
   if(p.demo===undefined)p.thumb=typeof thumb==='string'&&/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(thumb)?thumb:patternPreview(p);
   return p;
- }
- function withProgress(p,list){
-  const done=new Uint8Array(p.cells.length);list.forEach(i=>done[i]=1);
-  return {...p,done,undo:list};
  }
  function compatible(p,q){
   return p.w===q.w&&p.h===q.h&&JSON.stringify(p.palette)===JSON.stringify(q.palette)&&p.cells?.every((v,i)=>q.cells[i]===v);
@@ -118,16 +124,30 @@ const profiles=(()=>{
   if(!other.cells)return p;
   if(!p.cells)return {...other,name:p.name};
   if(!compatible(p,other))return null;
-  // Three-way merge. Explicit undo removes a stone from the common base.
-  // Concurrent additions from either device survive, retaining undo order.
+  // Merge against the last synced moves and colors. If two edits disagree
+  // on the same spot, keep both paintings via the existing conflict path.
   const before=new Set(moves(p.base||'',p.cells.length));
-  const order=other.undo.filter(i=>!before.has(i)||p.done[i]);
-  for(const i of p.undo)if(!other.done[i]&&!before.has(i))order.push(i);
-  return withProgress({...p,name:p.name===p.baseName?other.name:p.name,updated:Math.max(p.updated,other.updated)},order);
+  const base=readColors(p.baseInk,p)||p.cells;
+  const mine=p.ink||p.cells,theirs=other.ink||other.cells;
+  const done=new Uint8Array(p.cells.length),ink=p.cells.slice();
+  let custom=false;
+  for(let i=0;i<done.length;i++){
+   const a=p.done[i]?mine[i]:-1,b=other.done[i]?theirs[i]:-1,old=before.has(i)?base[i]:-1;
+   if(a!==b&&a!==old&&b!==old)return null;
+   const color=a!==old?a:b;
+   if(color<0)continue;
+   done[i]=1;ink[i]=color;
+   if(color!==p.cells[i])custom=true;
+  }
+  // Keep the side that edited a color last in undo order.
+  const local=new Set(p.undo.filter(i=>done[i]&&(!other.done[i]||mine[i]!==theirs[i]&&mine[i]!==base[i])));
+  const undo=other.undo.filter(i=>done[i]&&!local.has(i));
+  for(const i of local)undo.push(i);
+  return {...p,done,undo,ink:custom?ink:null,name:p.name===p.baseName?other.name:p.name,updated:Math.max(p.updated,other.updated)};
  }
  function sibling(p){
   const copy={...p,id:newID(),name:p.name.slice(0,60)+' (copy)',thumb:p.thumb||patternPreview(p)};
-  for(const key of ['demo','rev','base','baseName','dirty'])delete copy[key];
+  for(const key of ['demo','rev','base','baseInk','baseName','dirty'])delete copy[key];
   saveArt(copy);
  }
  function install(p){
@@ -150,11 +170,11 @@ const profiles=(()=>{
     next=fromCloud.deleted?null:combine(snapshot,fromCloud);
     if(!next)return {conflict:fromCloud};
    }
-   const order=history(next);
-   const fields={name:next.name,moves:order,rev:revision,updated:next.updated||0,deleted:false};
+   const order=history(next),ink=colorsOf(next);
+   const fields={name:next.name,moves:order,ink,rev:revision,updated:next.updated||0,deleted:false};
    if(!data||!data.model)tx.set(ref,{...fields,model:model(next)});
    else tx.update(ref,fields);
-   return {...next,rev:revision,base:order,baseName:next.name,dirty:null};
+   return {...next,rev:revision,base:order,baseInk:ink,baseName:next.name,dirty:null};
   });
   if(!active(token))return;
   const current=items.get(p.id)||deleted.get(p.id);
@@ -167,7 +187,7 @@ const profiles=(()=>{
    return;
   }
   if(art===p){
-   const changed=history(p)!==result.base;
+   const changed=history(p)!==result.base||colorsOf(p)!==result.baseInk;
    Object.assign(p,result);
    if(changed)reopen(p);
    persist(p);
@@ -251,7 +271,7 @@ const profiles=(()=>{
   for(const entry of importable){
    const p=structuredClone(entry),other=items.get(p.id);
    if(other?.cells){
-    if(compatible(p,other)&&p.undo.every(i=>other.done[i]))continue;
+    if(compatible(p,other)&&p.undo.every(i=>other.done[i]&&(p.ink||p.cells)[i]===(other.ink||other.cells)[i]))continue;
     sibling(p);
    }else if(deleted.has(p.id))sibling(p);
    else saveArt(p);

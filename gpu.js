@@ -94,12 +94,13 @@ function makeRenderer(){
   const {w,h,cells,done}=art;
   if(Math.max(w,h,atlas.width,atlas.height)>gl.getParameter(gl.MAX_TEXTURE_SIZE)){bytes=null;return}
   bytes=new Uint8Array(cells.length*4);
-  cells.forEach((v,i)=>{bytes.set([v,done[i]*255,Math.floor(seeds[i]*256),255],4*i)});
+  cells.forEach((v,i)=>{bytes.set([art.ink?art.ink[i]:v,done[i]*255,Math.floor(seeds[i]*256),255],4*i)});
   gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
   gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);gl.generateMipmap(gl.TEXTURE_2D);
  }
  function change(i){
   if(!bytes)return;
+  bytes[i*4]=(art.ink||art.cells)[i];
   bytes[i*4+1]=art.done[i]*255;gl.activeTexture(gl.TEXTURE0);
   gl.texSubImage2D(gl.TEXTURE_2D,0,i%art.w,Math.floor(i/art.w),1,1,gl.RGBA,gl.UNSIGNED_BYTE,bytes.subarray(i*4,i*4+4));
  }

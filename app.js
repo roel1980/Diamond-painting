@@ -1,5 +1,7 @@
 'use strict';
 const paths={
+ undo:'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3',
+ hand:'M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-5.7a1.6 1.6 0 0 1 3.2 0V11 7a1.6 1.6 0 0 1 3.2 0v7c0 5-2.8 8-7 8-3 0-5-1.6-6.5-4L2.6 12a1.7 1.7 0 0 1 2.6-2.1L7 12z',
  play:'M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z',
  pause:'M7 5h3v14H7zM14 5h3v14h-3z',
  again:'M3 11a9 9 0 1 1 2.2 7M3 4v7h7',
@@ -44,7 +46,7 @@ modal.onclick=e=>{if(e.target===modal){
  const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 }};
 function help(){
- show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. In Hardcore mode, highlights and the target are hidden. In regular mode, tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
+ show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Hold the hand button or the space bar to drag with your Pencil. Release to stop. In regular mode, tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Hardcore mode</strong><br>Any color fits any empty spot. Tap Undo in the bottom right to remove the last diamond. A full board counts as complete, even with other colors.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
 }
 function settings(){
  show('Settings','');
@@ -53,7 +55,7 @@ function settings(){
   markSwitch.checked=highlightEnabled();
   markSwitch.disabled=prefs.hardcore;
   if(prefs.hardcore)flash=null;
-  if(art)updateTools();
+  if(art)updateScores();
  }
  for(const [key,text] of [['leftHanded','Left-handed mode'],['placementSparkle','Sparkle on placement'],['sparkle','Sparkle while moving'],['hardcore','Hardcore mode'],['mark','Highlight selected color'],['fireworkSound','Firework sounds'],['finger','Place diamonds with a finger']]){
   const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs[key];input.setAttribute("role","switch");label.textContent=text;
@@ -65,7 +67,7 @@ function settings(){
    if(!prefs.placementSparkle)bursts.replaceChildren();
    root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
   label.append(input);content.append(label);
-  if(key==='hardcore')content.insertAdjacentHTML('beforeend','<small class="hardInfo">Hides color highlights and the target button on the canvas.</small>');
+  if(key==='hardcore')content.insertAdjacentHTML('beforeend','<small class="hardInfo">Use any color on any empty spot. No counts, checks, highlights or target. Undo at the bottom right removes one diamond at a time.</small>');
  }
  refreshHints();
  content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors on the right. Turn it off to keep them on the left.</p>');
@@ -145,7 +147,9 @@ function renderGallery(){
   const card=document.createElement('article');card.className='card';
   card.innerHTML='<button class="open"><span class="cover"></span><span class="info"><b></b><span class="progress"><span class="track"><i></i></span><span></span></span></span></button><button class="more">'+icon('more')+'</button>';
   const cover=card.querySelector('.cover');
-  if(p.demo!==undefined){
+  if(count===n&&p.ink&&p.ink.some((v,i)=>v!==p.cells[i])){
+   const img=new Image();img.alt='';img.src=patternPreview({...p,cells:p.ink});cover.append(img);
+  }else if(p.demo!==undefined){
    cover.style.backgroundImage='url(gallery.webp)';
    // The demo sheet contains three columns and two rows of square covers.
    cover.style.backgroundPosition=(p.demo%3)*50+'% '+Math.floor(p.demo/3)*100+'%';
@@ -195,7 +199,7 @@ function manage(p){
  if(p.cells)action('Save backup',()=>backup(p));
  if(p.done?.some(Boolean))action('Start over',()=>{
   show('Start over?','<p>This removes all the diamonds you have placed on this artwork.</p>');
-  action('Cancel',()=>modal.close());action('Remove all diamonds',()=>{p.done.fill(0);p.undo=[];p.selected=0;p.camera=null;saveArt(p);modal.close();renderGallery()},'danger');
+  action('Cancel',()=>modal.close());action('Remove all diamonds',()=>{p.done.fill(0);delete p.ink;p.undo=[];p.selected=0;p.camera=null;saveArt(p);modal.close();renderGallery()},'danger');
  },'danger');
  if(p.demo===undefined)action('Delete artwork',()=>{
   show('Delete artwork?',profiles.uid()?'<p>This deletes the pattern and your progress from your account and all synced devices.</p>':'<p>This deletes the pattern and your progress from this device.</p>');
@@ -277,20 +281,28 @@ $('photo').onchange=async e=>{
  }finally{URL.revokeObjectURL(url);$('chooseImage').disabled=false}
 };
 function backup(p){
- const data=JSON.stringify({version:1,name:p.name,w:p.w,h:p.h,palette:p.palette,cells:Array.from(p.cells),undo:p.undo,selected:p.selected});
+ const data=JSON.stringify({version:1,name:p.name,w:p.w,h:p.h,palette:p.palette,cells:Array.from(p.cells),undo:p.undo,selected:p.selected,
+  ink:p.ink?Array.from(p.ink):undefined});
+ const share=window.webkit?.messageHandlers?.luminaBackup;
+ if(share){share.postMessage(data);return}
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download=p.name+'.lumina.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function importPattern(file){
  try{
   if(file.size>2e6)throw Error();
-  const {version,name,w,h,palette,cells,undo,selected}=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+  const {version,name,w,h,palette,cells,undo,selected,ink}=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
   const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<max;
   if(version!==1||!validGrid(w,h,palette)||typeof name!=='string'||
    !valid(selected,palette.length)||!Array.isArray(cells)||cells.length!==w*h||!cells.every(i=>valid(i,palette.length))||
    !Array.isArray(undo)||undo.length>cells.length||new Set(undo).size!==undo.length||!undo.every(i=>valid(i,w*h)))throw Error();
   const p={id:newID(),name:name.trim().slice(0,70)||'My artwork',w,h,selected,palette,undo,cells:new Uint8Array(cells),done:new Uint8Array(w*h)};
-  undo.forEach(i=>p.done[i]=1);p.thumb=patternPreview(p);
+  undo.forEach(i=>p.done[i]=1);
+  if(ink!==undefined){
+   if(!Array.isArray(ink)||ink.length!==w*h||!ink.every(v=>valid(v,palette.length)))throw Error();
+   p.ink=p.cells.slice();for(const i of undo)p.ink[i]=ink[i];
+  }
+  p.thumb=patternPreview(p);
   addPattern(p);
  }catch{
   show('Could not open file','<p>Choose a Lumina pattern or backup ending in .lumina.json.</p>');
@@ -323,7 +335,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  const starts=new Map(),recent=new WeakMap();
  // Let the browser open Settings on click. Opening a dialog on pointerup
  // can redirect the following tap to its backdrop and close it immediately.
- const control=e=>e.target.closest('#studio button:not(#options)');
+ const control=e=>e.target.closest('#studio button:not(#options):not(#panHold)');
  document.addEventListener('pointerdown',e=>{
   const button=control(e);
   if(button&&e.pointerType!=='mouse')starts.set(e.pointerId,{button,x:e.clientX,y:e.clientY});
