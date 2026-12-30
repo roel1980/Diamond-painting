@@ -18,9 +18,9 @@ Select a symbol and tap a matching circle with Apple Pencil. Each tap places one
 
 Drag with one finger. Pinch or rotate with two. The target finds a remaining spot. The button between minus and plus fits the artwork on screen. Under **Settings**, enable **Left-handed mode** to put the palette, zoom and hand on the right and the target on the left. Turn it off to mirror the bottom controls and palette. You can also enable finger placement and toggle highlights, placement sparkles and movement sparkles independently.
 
-**Hardcore mode** is off by default. All colors remain available. Place a diamond on any empty symbol. Counts, checkmarks, highlighting and the target are hidden. The **Undo** button replaces the target and removes one placement at a time, including after reopening the painting. A full board unlocks Replay regardless of the colors used. Switching modes retains your work and restores your previous highlight preference.
+**Hardcore mode** is off by default. All colors remain available. Place a diamond on any empty symbol. Counts, checkmarks, highlighting and the target are hidden. Tap a placed diamond to restore its original symbol. **Undo** removes the most recent remaining diamond, including after reopening the painting. Replacing a diamond puts it last in the replay. A full board unlocks Replay regardless of the colors used. Switching modes retains your work and restores your previous highlight preference.
 
-Tap the hand, lift your finger and drag with Apple Pencil. The drag ends on Pencil lift and the next tap paints again. Tap the hand again to cancel. Where simultaneous input is available, hold the hand with one finger while dragging. A ring shows Pencil contact. Holding the space bar also enables panning. Normal Pencil taps still place one diamond each. An optional iPad host can pass continuous Apple Pencil Pro squeeze phases to the same control.
+Hold the hand with one finger or hold the space bar. Drag repeatedly with Apple Pencil while held. Release to paint again. A ring shows Pencil contact. For devices that suppress simultaneous input, enable **Tap hand for one drag** in Settings. It is off by default. Normal Pencil taps still place one diamond each. An optional iPad host can pass continuous Apple Pencil Pro squeeze phases to the same control.
 
 ## Finish and replay
 

@@ -33,7 +33,6 @@ nav [aria-pressed=true]{color:white;background:linear-gradient(115deg,#8657f6,#6
 .open{display:block;width:100%;text-align:left}
 .cover{display:block;position:relative;width:100%;aspect-ratio:1;background:#f4f2fa no-repeat;background-size:300% 200%;overflow:hidden}
 .cover img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
-.cover canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .info{padding:15px 20px 19px;display:block}
 .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:29px;font-size:clamp(17px,1.52vw,22px);letter-spacing:-.55px}
 .progress{display:flex;gap:14px;align-items:center;margin-top:8px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#665d81}
@@ -229,15 +228,13 @@ html:not(.leftHanded).painting{background:linear-gradient(to left,var(--paper) v
 #panHold[aria-pressed=true]{background:var(--primary);color:white}
 #panHold{position:relative}
 #panHold[data-pan=drag]{box-shadow:0 0 0 3px white,0 0 0 5px var(--primary)}
-#panHold[data-pan=once]::after,#panHold[data-pan=wait]::after{
+#panHold[data-pan=once]::after{
  position:absolute;bottom:calc(100% + 13px);left:-4px;pointer-events:none;
  background:#2c2145;color:white;border-radius:14px;padding:8px 13px;
  font:700 14px DM,sans-serif;white-space:nowrap;box-shadow:var(--shadow);
  content:"Drag once with Pencil"
 }
 .leftHanded #panHold::after{left:auto;right:-4px}
-#panHold[data-pan=wait]::after{content:"Or tap, release, then drag";opacity:0;animation:panHint .15s 1.4s forwards}
-@keyframes panHint{to{opacity:1}}
 @media(max-width:410px){
  .bottom .pill button:not(.playLabel){width:38px}
  .bottom .pill .playLabel{padding-inline:7px}

@@ -1,112 +1,108 @@
 <!doctype html>
-<html lang="nl" class="leftHanded">
+<html lang="nl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#eceaf4">
-<title>Lumina · Pencil-test</title>
-<link rel="stylesheet" href="../style.css">
+<title>Lumina · Pencil-test 15</title>
 <style>
-body{display:flex;flex-direction:column;background:#eceaf4}
-section{padding:calc(16px + var(--t)) 20px 14px;background:white;line-height:1.4}
-h1{font-size:21px;margin:0 0 6px}
-p{margin:0 0 8px}
-strong{color:var(--primary)}
-#report{display:flex;flex-wrap:wrap;gap:6px 20px;font-variant-numeric:tabular-nums}
-#desk{flex:1}
-#again{padding-inline:15px;width:auto;font-weight:bold}
-#studio{position:relative;min-height:0;flex:1}
-small{font-size:12px;color:#625878}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;color:#231c40;font:16px/1.45 system-ui,sans-serif;overscroll-behavior:none}
+header{padding:calc(16px + env(safe-area-inset-top)) 5% 16px}
+h1{font-size:21px;margin:0}p{margin:6px 0}
+small{color:#665b7a}
+#result{display:flex;gap:6px 30px;flex-wrap:wrap}
+strong{color:#6434d7}
+main{position:relative;flex:1;background-color:#eeecf6;background-image:radial-gradient(#9b8cbf 2px,transparent 2.5px);background-size:28px 28px}
+button{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));border:0;height:68px;border-radius:36px;font:inherit;font-weight:650;box-shadow:0 3px 20px #21134025;background:white;color:inherit}
+#hand{right:5%;width:86px;display:grid;place-items:center}
+#hand:active,#hand[aria-pressed=true]{background:#7040de;color:white}
+svg{pointer-events:none}
+#reset{left:5%;padding:0 22px}
 </style>
 </head>
 <body>
-<section>
-<h1>Lumina · Pencil-test</h1>
-<p>Houd het handje rechts ingedrukt en sleep met je Pencil over het raster. De meting blijft staan als je loslaat. Je kunt ook alleen op het handje tikken en daarna slepen.</p>
-<div id="report">
-<span>Handje <strong id="modifier">–</strong></span>
+<header>
+<h1>Lumina · Pencil-test 15</h1>
+<p>Houd het handje rechtsonder met je vinger ingedrukt. Sleep met de Pencil over de stippen en laat dan het handje los.</p>
+<div id="result">
+<span>Handje <strong id="status">wacht</strong></span>
 <span>Pencil op scherm <strong id="contact">–</strong></span>
 <span>Pencil bewogen <strong id="movement">–</strong></span>
-<span>Canvas verschoven <strong id="distance">–</strong></span>
+<span>Verschoven <strong id="distance">0 px</strong></span>
 </div>
-<small>Deze test gebruikt een leeg proefcanvas en bewaart geen invoer. <span id="checks"></span></small>
-</section>
-<div id="studio">
- <div id="desk">
-  <canvas id="board" aria-label="Proefcanvas"></canvas>
-  <div id="bursts"></div>
-  <div class="bottom tools">
-   <div class="pill"><button id="panHold" aria-label="Handje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-5.7a1.6 1.6 0 0 1 3.2 0V11 7a1.6 1.6 0 0 1 3.2 0v7c0 5-2.8 8-7 8-3 0-5-1.6-6.5-4L2.6 12a1.7 1.7 0 0 1 2.6-2.1L7 12z"/></svg></button></div>
-   <div class="pill"><button id="again">Opnieuw</button></div>
-  </div>
- </div>
-</div>
-<div hidden>
- <div id="frame"></div><div id="surface"></div><div id="colors"></div><div id="score"></div>
- <div id="home"></div><div id="artName"></div><div id="undoPill"></div><div id="locator"></div>
- <div id="replayPill"></div><button id="replay"></button><button id="fit"></button><button id="locate"></button><button id="in"></button><button id="out"></button><button id="back"></button><button id="undo"></button>
-</div>
-<script src="../pattern.js"></script>
-<script src="../gems.js"></script>
-<script src="../studio.js"></script>
+<small id="ready">Open deze pagina in Safari met JavaScript ingeschakeld.</small>
+</header>
+<main id="sheet">
+<button id="hand" aria-label="Handje vasthouden" aria-pressed="false"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-5.7a1.6 1.6 0 0 1 3.2 0V11 7a1.6 1.6 0 0 1 3.2 0v7c0 5-2.8 8-7 8-3 0-5-1.6-6.5-4L2.6 12a1.7 1.7 0 0 1 2.6-2.1L7 12z"/></svg></button>
+<button id="reset">Opnieuw</button>
+</main>
 <script>
-'use strict';
-// Exercise the production input handlers without opening storage or loading an account.
-const prefs={mark:false},gpu=null,setupRenderer=()=>{},artTitle=()=>'Test',saveArt=()=>{},notice=()=>{};
-function fresh(){
- openStudio({w:24,h:18,palette:[[111,67,211]],cells:new Uint8Array(432),done:new Uint8Array(432),undo:[],selected:0});
-}
-function verify(){
- const r=board.getBoundingClientRect(),x=r.left+view.x,y=r.top+view.y;
- const start=view.x;
- function emit(el,phase,dx=0){
-  const down=phase!=='up';
-  el.dispatchEvent(new PointerEvent('pointer'+phase,{bubbles:true,cancelable:true,pointerType:el===hand?'touch':'pen',
-   pointerId:el===hand?3:6,buttons:down?1:0,pressure:down ? .5 : 0,clientX:x+dx,clientY:y}));
+(function(){
+ const get=id=>document.getElementById(id),hand=get('hand'),sheet=get('sheet');
+ let finger=null,touch=null,held=false,last=null,x=0,y=0,moved=0;
+ function clear(){
+  x=y=moved=0;last=null;
+  sheet.style.backgroundPosition='0 0';
+  get('distance').textContent='0 px';
+  get('contact').textContent=get('movement').textContent='–';
  }
- function check(ok,step){if(!ok)throw Error(step)}
- emit(hand,'down');emit(board,'down');emit(board,'move',18);
- check(view.x===start+18&&!placed,'vasthouden');
- emit(hand,'up');emit(board,'move',30);emit(board,'up');
- check(view.x===start+18&&!panHeld(),'loslaten');
- emit(hand,'down');emit(hand,'up');check(armed,'tikken');
- emit(board,'down');emit(board,'move',12);emit(board,'up');
- check(view.x===start+30&&!panHeld()&&!placed,'eenmalig slepen');
- emit(hand,'down');emit(board,'move',4);emit(board,'move',19);emit(board,'up');emit(hand,'up');
- check(view.x===start+45&&!panHeld()&&!placed,'ontbrekend beginsignaal');
- emit(board,'down');emit(board,'move',28);emit(board,'up');
- check(placed===1&&view.x===start+45,'steentje plaatsen');
-}
-fresh();
-try{verify();$('checks').textContent='14 · Simulatie geslaagd.'}
-catch(err){$('checks').textContent='14 · Controleer '+err.message}
-let testStart,active=false;
-function clearReport(){
- testStart={x:view.x,y:view.y};
- for(const id of ['modifier','contact','movement','distance'])$(id).textContent='–';
-}
-function reset(){fresh();active=false;clearReport()}
-reset();$('again').onclick=reset;
-function report(e){
- if(!e.isTrusted)return;
- if(e.target===hand&&(e.type==='pointerdown'||e.type==='touchstart')&&!active){
-  clearReport();active=true;$('modifier').textContent='ingedrukt';
+ function press(){
+  if(held)return;
+  clear();held=true;
+  hand.setAttribute('aria-pressed','true');get('status').textContent='ingedrukt';
  }
- if(!active)return;
- const stylus=e.pointerType==='pen'&&(e.buttons||e.pressure)||Array.from(e.touches||[]).some(t=>t.touchType==='stylus');
- if(stylus&&(e.target!==hand||penContact)){
-  $('contact').textContent='ja';
-  if(e.type.endsWith('move'))$('movement').textContent='ja';
+ function release(cancel){
+  if(!held)return;
+  held=false;finger=touch=last=null;
+  get('status').textContent=cancel?'onderbroken':'losgelaten';
+  hand.setAttribute('aria-pressed','false');
+  for(const id of ['contact','movement'])if(get(id).textContent==='–')get(id).textContent='nee';
  }
- const pixels=Math.round(Math.hypot(view.x-testStart.x,view.y-testStart.y));
- $('distance').textContent=pixels+' px';
- if(!panHeld()){
-  active=false;$('modifier').textContent='losgelaten';
-  for(const id of ['contact','movement'])if($(id).textContent==='–')$(id).textContent='nee';
- }else if(armed)$('modifier').textContent='één keer';
-}
-for(const type of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel'])
- window.addEventListener(type,report,{passive:true});
+ function sample(p){
+  if(!held)return;
+  get('contact').textContent='ja';
+  if(last){
+   const dx=p.clientX-last.x,dy=p.clientY-last.y;
+   x+=dx;y+=dy;moved+=Math.hypot(dx,dy);
+   if(moved>1)get('movement').textContent='ja';
+   sheet.style.backgroundPosition=x+'px '+y+'px';
+   get('distance').textContent=Math.round(moved)+' px';
+  }
+  last={x:p.clientX,y:p.clientY};
+ }
+ hand.addEventListener('pointerdown',e=>{finger=e.pointerId;press()});
+ hand.oncontextmenu=e=>e.preventDefault();
+ for(const type of ['pointerdown','pointermove','pointerup','pointercancel']){
+  window.addEventListener(type,e=>{
+   const end=type==='pointerup'||type==='pointercancel';
+   if(end&&finger===e.pointerId){
+    finger=null;
+    if(type==='pointerup'||touch===null)release(type==='pointercancel');
+   }else if(held&&e.pointerId!==finger&&e.pointerType==='pen'){
+    if(end)last=null;
+    else if(type==='pointerdown'||e.buttons||e.pressure)sample(e);
+   }
+  },true);
+ }
+ for(const type of ['touchstart','touchmove','touchend','touchcancel']){
+  window.addEventListener(type,e=>{
+   const end=type==='touchend'||type==='touchcancel';
+   for(const t of e.changedTouches){
+    if(t.target===hand&&type==='touchstart'){touch=t.identifier;press()}
+    else if(end&&t.identifier===touch){
+     touch=null;
+     if(type==='touchend'||finger===null)release(type==='touchcancel');
+    }else if(held&&t.touchType==='stylus'&&t.identifier!==touch){
+     if(end)last=null;else sample(t);
+    }
+   }
+   if(e.target===sheet&&e.cancelable)e.preventDefault();
+  },{capture:true,passive:false});
+ }
+ window.addEventListener('blur',()=>release(true));
+ get('reset').onclick=()=>{release(true);clear();get('status').textContent='wacht'};
+ get('ready').textContent='Test klaar voor gebruik. De meting blijft op dit scherm en wordt nergens opgeslagen.';
+})();
 </script>
 </body>
 </html>

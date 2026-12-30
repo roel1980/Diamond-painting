@@ -201,13 +201,17 @@ function placementBurst(col,row,index){
  if(bursts.childElementCount>=6)bursts.firstElementChild.remove();
  bursts.append(cluster);
 }
+function spotAt(x,y){
+ const pt=local(x,y),col=Math.floor(pt.x),row=Math.floor(pt.y);
+ return col<0||row<0||col>=art.w||row>=art.h?-1:row*art.w+col;
+}
 function place(x,y){
- if(!art||(!prefs.hardcore&&!remaining[art.selected]))return;
- const pt=local(x,y),{w,h,cells,done,selected}=art;
- let col=Math.floor(pt.x),row=Math.floor(pt.y);
- if(col<0||row<0||col>=w||row>=h)return;
- const i=row*w+col;
- if(done[i])return;
+ if(!art||panHeld()||(!prefs.hardcore&&!remaining[art.selected]))return;
+ const i=spotAt(x,y);
+ if(i<0)return;
+ const {w,cells,done,selected}=art;
+ if(done[i]){if(prefs.hardcore)removePlacement(i);return}
+ const col=i%w,row=Math.floor(i/w);
  const target=cells[i];
  if(!prefs.hardcore&&target!==selected){
   if(view.s<13)notice('Zoom in or tap the target to find color '+marks[selected]+'.');
@@ -225,15 +229,22 @@ function place(x,y){
  updateScores(target);redraw();saveArt(art);
  if(placed===cells.length)finale.start();
 }
-function undoPlacement(){
- if(!art||!prefs.hardcore||!art.undo.length)return;
- const i=art.undo.pop(),target=art.cells[i];
+function removePlacement(i){
+ if(!art||!prefs.hardcore||!art.done[i]||panHeld())return;
+ // Keep the remaining moves in their original order for Undo and Replay.
+ const at=art.undo.lastIndexOf(i);
+ if(at<0)return;
+ art.undo.splice(at,1);
+ const target=art.cells[i];
  if(placed===art.cells.length){finale.stop();$('toast').hidden=true}
  art.done[i]=0;placed--;remaining[target]++;
  if(art.ink)art.ink[i]=target;
  if(!placed)delete art.ink;
  gpu?.change(i);bursts.replaceChildren();flash=null;
  updateScores(target);redraw();saveArt(art);
+}
+function undoPlacement(){
+ if(art?.undo.length)removePlacement(art.undo[art.undo.length-1]);
 }
 $('undo').onclick=undoPlacement;
 function setStudioMode(value){
@@ -297,21 +308,26 @@ function pair(){
 // taps by time or distance. Moving or lifting the pen never places a stone.
 let penContact=null,penTime=-Infinity,spaceHeld=false,squeezed=false;
 const hand=$('panHold');
-let handPointer=null,handTouch=null,interruptedAt=-Infinity;
+let handPointer=null,handTouch=null;
 let armed=false,pressTime=0,usedHand=false;
-function holdingHand(){return handPointer!==null||handTouch!==null}
+let nativeHand=false;
+function holdingHand(){return handPointer!==null||handTouch!==null||nativeHand}
 function panHeld(){
- return squeezed||spaceHeld||holdingHand()||armed||!!penContact?.interruptedPan;
+ return squeezed||spaceHeld||holdingHand()||armed;
 }
 function refreshPan(){
  const active=panHeld();
  hand.setAttribute('aria-pressed',String(active));
- hand.setAttribute('aria-label',armed?'Cancel next Pencil drag':'Tap or hold to pan with Pencil');
- hand.setAttribute('data-pan',!active?'off':penContact?'drag':armed?'once':holdingHand()&&!usedHand?'wait':'held');
+ hand.setAttribute('aria-label',armed?'Cancel next Pencil drag':prefs.tapPan?'Tap or hold to pan with Pencil':'Hold to pan with Pencil');
+ hand.setAttribute('data-pan',!active?'off':penContact?'drag':armed?'once':'held');
+ if(active){
+  if(penContact)penContact.remove=null;
+  touches.clear();
+ }
 }
 function resetPen(){
- penContact=null;handPointer=handTouch=null;interruptedAt=-Infinity;
- spaceHeld=squeezed=armed=usedHand=false;refreshPan();
+ penContact=null;handPointer=handTouch=null;
+ nativeHand=spaceHeld=squeezed=armed=usedHand=false;refreshPan();
 }
 function beginHand(){
  if(holdingHand())return;
@@ -320,14 +336,11 @@ function beginHand(){
  // stroke must never arm the next stroke as well.
  usedHand=armed||!!penContact;
  armed=false;
- interruptedAt=-Infinity;
 }
 function endHand(cancelled){
  handTouch=handPointer=null;
  const now=performance.now();
- armed=!cancelled&&!usedHand&&now-pressTime<350;
- interruptedAt=cancelled&&!penContact&&!usedHand?now:-Infinity;
- if(penContact)penContact.interruptedPan=cancelled;
+ armed=!!prefs.tapPan&&!cancelled&&!usedHand&&now-pressTime<350;
  refreshPan();
 }
 function cancelArmed(){
@@ -341,6 +354,13 @@ function capture(el,id){
 // Safari has no supported Pencil squeeze callback. Its controls are momentary too.
 window.luminaPencilSqueeze=held=>{
  squeezed=held===true&&!!art&&!document.hidden&&!document.querySelector('dialog[open]');
+ refreshPan();
+};
+// The optional iPad host handles the finger on a sibling view, outside
+// WebKit. Only the Pencil touches the web view during this gesture.
+window.luminaHandHold=held=>{
+ nativeHand=held===true&&!!art&&!document.hidden&&!document.querySelector('dialog[open]');
+ armed=false;
  refreshPan();
 };
 hand.onpointerdown=e=>{
@@ -362,13 +382,18 @@ window.addEventListener('pointercancel',finishHandPointer,true);
 hand.oncontextmenu=e=>e.preventDefault();
 hand.onclick=e=>{
  // Keyboard and accessibility activation without a pointer sequence.
- if(e.detail===0&&!e.pointerType&&!holdingHand()){armed=!armed;refreshPan()}
+ if(prefs.tapPan&&e.detail===0&&!e.pointerType&&!holdingHand()){armed=!armed;refreshPan()}
 };
 document.addEventListener('pointerdown',e=>{
  if(armed&&e.target!==board&&e.target!==hand&&!overSheet(e))cancelArmed();
 },true);
 document.addEventListener('click',e=>{
  if(e.target!==board&&e.target!==hand)cancelArmed();
+},true);
+window.addEventListener('click',e=>{
+ if(holdingHand()&&e.target!==hand&&e.target!==board&&e.target.closest?.('#studio')){
+  e.preventDefault();e.stopImmediatePropagation();
+ }
 },true);
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape')cancelArmed();
@@ -382,19 +407,24 @@ window.addEventListener('blur',resetPen);
 window.addEventListener('pagehide',resetPen);
 function penDown(source,id,event){
  if(!art)return;
+ if(penContact?.[source]===id&&panHeld())return;
  if(penContact&&penContact[source]===undefined){
   penContact[source]=id;
   return;
  }
  const p=point(event);
  penTime=performance.now();
- penContact={[source]:id,last:p,interruptedPan:penTime-interruptedAt<400};
- interruptedAt=-Infinity;
+ penContact={[source]:id,last:p,start:p,remove:null};
  touches.clear();
  if(panHeld()){
   if(holdingHand())usedHand=true;
   refreshPan();
- }else place(p.x,p.y);
+ }else{
+  // Defer removal until lift so dragging over an existing stone never erases it.
+  const i=prefs.hardcore?spotAt(p.x,p.y):-1;
+  if(art.done[i])penContact.remove=i;
+  else place(p.x,p.y);
+ }
 }
 function penMove(source,id,event){
  if(!art||penContact?.[source]!==id)return;
@@ -403,18 +433,22 @@ function penMove(source,id,event){
  const p=point(event),previous=penContact.last;
  if(p.x===previous.x&&p.y===previous.y)return;
  penContact.last=p;
+ if(penContact.remove!==null&&Math.hypot(p.x-penContact.start.x,p.y-penContact.start.y)>7)penContact.remove=null;
  if(!panHeld())return;
  view.x+=p.x-previous.x;view.y+=p.y-previous.y;
  constrain();redraw();
 }
-function penEnd(source,id,cancelled=false){
+function penEnd(source,id,cancelled=false,event){
  if(penContact?.[source]!==id)return;
+ if(cancelled)penContact.remove=null;
+ if(event&&penContact.remove!==null)penMove(source,id,event);
  if(cancelled&&penContact[source==='pointer'?'touch':'pointer']!==undefined){
   delete penContact[source];return;
  }
- const wasPanning=panHeld();
+ const wasPanning=panHeld(),remove=penContact.remove;
  penContact=null;
  if(wasPanning){armed=false;refreshPan()}
+ else if(remove!==null)removePlacement(remove);
 }
 // Only recover a missing down from actual pressure/contact, never hover.
 // Keep movement in window capture so a retargeted Pencil can still drag.
@@ -432,7 +466,9 @@ function dragSample(source,id,e){
  penMove(source,id,e);
 }
 window.addEventListener('pointermove',e=>{
- if(e.pointerType!=='pen'||!panHeld()||(e.target===board&&penContact?.pointer===e.pointerId))return;
+ if(!panHeld()||e.pointerId===handPointer)return;
+ if(e.pointerType!=='pen'&&!(holdingHand()&&e.target===board&&!(e.width>65)))return;
+ if(e.target===board&&penContact?.pointer===e.pointerId)return;
  if(penContact?.pointer===e.pointerId||(e.buttons&1)||e.pressure>0)dragSample('pointer',e.pointerId,e);
 },true);
 window.addEventListener('pointerdown',e=>{
@@ -441,7 +477,7 @@ window.addEventListener('pointerdown',e=>{
  if(overSheet(e))penDown('pointer',e.pointerId,e);
 },true);
 for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
- if(e.pointerType==='pen'&&e.target!==board)penEnd('pointer',e.pointerId,type==='pointercancel');
+ if(e.target!==board&&penContact?.pointer===e.pointerId)penEnd('pointer',e.pointerId,type==='pointercancel',e);
 },true);
 function handleTouch(e){
  if(!art)return;
@@ -460,15 +496,20 @@ function handleTouch(e){
  // first contact in changedTouches. Read the Pencil from either list.
  const samples=move&&panHeld()&&e.touches?.length?e.touches:e.changedTouches;
  for(const t of samples){
-  if(t.touchType!=='stylus')continue;
   const id=t.identifier;
+  // A second canvas contact may lack a stylus type while a finger is down.
+  // Route it only through the drag handler, never through painting.
+  if(t.touchType!=='stylus'&&penContact?.touch!==id){
+   if(!holdingHand()||t.target!==board||id===handTouch||t.radiusX>32||t.radiusY>32)continue;
+   if(penContact?.touch!==undefined||(!start&&!move))continue;
+  }
   if(start){
    if(t.target===board||(panHeld()&&overSheet(t)))
     penDown('touch',id,t);
   }else if(move){
    if(panHeld())dragSample('touch',id,t);
    else penMove('touch',id,t);
-  }else penEnd('touch',id,cancel);
+  }else penEnd('touch',id,cancel,t);
  }
 }
 for(const type of ['touchstart','touchmove','touchend','touchcancel'])
@@ -476,7 +517,8 @@ for(const type of ['touchstart','touchmove','touchend','touchcancel'])
 board.onpointerdown=e=>{
  if(!art||(e.button!==0&&e.pointerType!=='pen'))return;
  e.preventDefault();
- if(e.pointerType==='pen'){
+ if(e.pointerType==='pen'||(holdingHand()&&!(e.width>65))){
+  if(e.pointerType!=='pen'&&penContact?.pointer!==undefined)return;
   penDown('pointer',e.pointerId,e);capture(board,e.pointerId);return;
  }
  // Palm rejection only applies to fingers.
@@ -487,7 +529,7 @@ board.onpointerdown=e=>{
  if(touches.size>1)for(const t of touches.values())t.tap=false;
 };
 board.onpointermove=e=>{
- if(e.pointerType==='pen'){penMove('pointer',e.pointerId,e);return}
+ if(e.pointerType==='pen'||penContact?.pointer===e.pointerId){penMove('pointer',e.pointerId,e);return}
  const t=touches.get(e.pointerId);if(!art||!t)return;
  const p=point(e);
  if(touches.size>=2){
@@ -501,11 +543,11 @@ board.onpointermove=e=>{
  }
 };
 board.onpointerup=e=>{
- if(e.pointerType==='pen'){penEnd('pointer',e.pointerId);return}
+ if(e.pointerType==='pen'||penContact?.pointer===e.pointerId){penEnd('pointer',e.pointerId,false,e);return}
  const t=touches.get(e.pointerId);if(t?.tap&&art&&!panHeld())place(t.initial.x,t.initial.y);touches.delete(e.pointerId);
 };
 board.onpointercancel=e=>{
- if(e.pointerType==='pen')penEnd('pointer',e.pointerId,true);
+ if(e.pointerType==='pen'||penContact?.pointer===e.pointerId)penEnd('pointer',e.pointerId,true);
  touches.delete(e.pointerId);
 };
 board.onlostpointercapture=e=>{
