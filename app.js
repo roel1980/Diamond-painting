@@ -1,7 +1,6 @@
 'use strict';
 const paths={
  undo:'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3',
- hand:'M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-5.7a1.6 1.6 0 0 1 3.2 0V11 7a1.6 1.6 0 0 1 3.2 0v7c0 5-2.8 8-7 8-3 0-5-1.6-6.5-4L2.6 12a1.7 1.7 0 0 1 2.6-2.1L7 12z',
  play:'M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z',
  pause:'M7 5h3v14H7zM14 5h3v14h-3z',
  again:'M3 11a9 9 0 1 1 2.2 7M3 4v7h7',
@@ -29,7 +28,7 @@ const items=new Map();
 let db,filter=0,busy=false,timer;
 const modal=$('modal'),content=$('content');
 const allowMotion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-const prefs={leftHanded:false,tapPan:false,finger:false,hardcore:false,fireworkSound:true,mark:true,sparkle:allowMotion,placementSparkle:allowMotion};
+const prefs={leftHanded:false,finger:false,hardcore:false,fireworkSound:true,mark:true,sparkle:allowMotion,placementSparkle:allowMotion};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('lumina-settings')))}catch{}
 function notice(msg,ms=2500){
  clearTimeout(timer);$('toast').textContent=msg;$('toast').hidden=false;
@@ -46,7 +45,7 @@ modal.onclick=e=>{if(e.target===modal){
  const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 }};
 function help(){
- show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Hold the space bar on your Magic Keyboard until the hand turns purple. Keep holding it while you drag with Apple Pencil. Release the space bar to paint again. You can also hold the hand button on devices that support simultaneous touch and Pencil input. If your iPad only detects one input at a time, enable Tap hand for one drag in Settings. In regular mode, tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Hardcore mode</strong><br>Any color fits any empty spot. Tap a placed diamond to remove it. Undo removes the most recent diamond still on the canvas. A full board counts as complete, even with other colors.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
+ show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Hold the space bar on your Magic Keyboard and drag with Apple Pencil to move the canvas. Release the space bar to place diamonds again. In regular mode, tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Hardcore mode</strong><br>Any color fits any empty spot. Tap a placed diamond to remove it. Undo removes the most recent diamond still on the canvas. A full board counts as complete, even with other colors.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
 }
 function settings(){
  show('Settings','');
@@ -57,22 +56,20 @@ function settings(){
   if(prefs.hardcore)flash=null;
   if(art)updateScores();
  }
- for(const [key,text] of [['leftHanded','Left-handed mode'],['placementSparkle','Sparkle on placement'],['sparkle','Sparkle while moving'],['hardcore','Hardcore mode'],['mark','Highlight selected color'],['fireworkSound','Firework sounds'],['finger','Place diamonds with a finger'],['tapPan','Tap hand for one drag']]){
+ for(const [key,text] of [['leftHanded','Left-handed mode'],['placementSparkle','Sparkle on placement'],['sparkle','Sparkle while moving'],['hardcore','Hardcore mode'],['mark','Highlight selected color'],['fireworkSound','Firework sounds'],['finger','Place diamonds with a finger']]){
   const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs[key];input.setAttribute("role","switch");label.textContent=text;
   if(key==='mark')markSwitch=input;
   input.onchange=()=>{
    prefs[key]=input.checked;
    if(key==='hardcore')refreshHints();
-   if(key==='tapPan')resetPen();
    if(key==='fireworkSound'&&!input.checked)finale.mute();
    if(!prefs.placementSparkle)bursts.replaceChildren();
    root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
   label.append(input);content.append(label);
-  if(key==='tapPan')content.insertAdjacentHTML('beforeend','<small class="hardInfo">If your iPad cannot detect a finger and Pencil together, enable this to tap the hand, release it and drag once.</small>');
   if(key==='hardcore')content.insertAdjacentHTML('beforeend','<small class="hardInfo">Use any color on any empty spot. Tap a diamond to remove it or use Undo to remove the last one. No counts, checks, highlights or target.</small>');
  }
  refreshHints();
- content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors, zoom and hand on the right and the target or Undo on the left. Turn it off to reverse the layout.</p>');
+ content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors and zoom controls on the right and the target or Undo on the left. Turn it off to reverse the layout.</p>');
  if(art)action('My account',()=>{exitStudio();profiles.panel()});
  else{action('My account',profiles.panel);action('Open backup',()=>restore())}
  if(canExpand)action(expanded()?'Exit full screen':'Full screen',()=>{modal.close();$('full').onclick()});
@@ -328,7 +325,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  const starts=new Map(),recent=new WeakMap();
  // Let the browser open Settings on click. Opening a dialog on pointerup
  // can redirect the following tap to its backdrop and close it immediately.
- const control=e=>e.target.closest('#studio button:not(#options):not(#panHold)');
+ const control=e=>e.target.closest('#studio button:not(#options)');
  document.addEventListener('pointerdown',e=>{
   const button=control(e);
   if(button&&e.pointerType!=='mouse')starts.set(e.pointerId,{button,x:e.clientX,y:e.clientY});

@@ -224,17 +224,6 @@ html:not(.leftHanded).painting{background:linear-gradient(to left,var(--paper) v
 @media(max-width:590px){.galleryPlay{top:7px;left:7px;padding:0 12px;font-size:13px}.pill .playLabel{font-size:13px;padding:0 9px;gap:4px}}
 @media(max-width:359px){.pill .playLabel span{display:none}}
 
-#panHold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#panHold[aria-pressed=true]{background:var(--primary);color:white}
-#panHold{position:relative}
-#panHold[data-pan=drag]{box-shadow:0 0 0 3px white,0 0 0 5px var(--primary)}
-#panHold[data-pan=once]::after{
- position:absolute;bottom:calc(100% + 13px);left:-4px;pointer-events:none;
- background:#2c2145;color:white;border-radius:14px;padding:8px 13px;
- font:700 14px DM,sans-serif;white-space:nowrap;box-shadow:var(--shadow);
- content:"Drag once with Pencil"
-}
-.leftHanded #panHold::after{left:auto;right:-4px}
 @media(max-width:410px){
  .bottom .pill button:not(.playLabel){width:38px}
  .bottom .pill .playLabel{padding-inline:7px}
@@ -244,7 +233,7 @@ html:not(.leftHanded).painting{background:linear-gradient(to left,var(--paper) v
  .bottom.tools{gap:4px}
 }
 
-/* Put the hand nearest the palette and the target or Undo opposite it. */
+/* Put the zoom controls nearest the palette and the target or Undo opposite it. */
 .leftHanded .bottom.tools,.leftHanded .finishTools,
 html:not(.leftHanded) .bottom.tools>.pill{flex-direction:row-reverse}
 .finishTools{display:flex;align-items:center;gap:10px;flex-shrink:0}

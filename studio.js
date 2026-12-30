@@ -307,91 +307,26 @@ function pair(){
 // Pair only the two reports of the same active contact, never successive
 // taps by time or distance. Moving or lifting the pen never places a stone.
 let penContact=null,penTime=-Infinity,spaceHeld=false,squeezed=false;
-const hand=$('panHold');
-let handPointer=null,handTouch=null;
-let armed=false,pressTime=0,usedHand=false;
-let nativeHand=false;
-function holdingHand(){return handPointer!==null||handTouch!==null||nativeHand}
-function panHeld(){
- return squeezed||spaceHeld||holdingHand()||armed;
-}
-function refreshPan(){
- const active=panHeld();
- hand.setAttribute('aria-pressed',String(active));
- hand.setAttribute('aria-label',armed?'Cancel next Pencil drag':prefs.tapPan?'Tap or hold to pan with Pencil':'Hold to pan with Pencil');
- hand.setAttribute('data-pan',!active?'off':penContact?'drag':armed?'once':'held');
- if(active){
-  if(penContact)penContact.remove=null;
-  touches.clear();
- }
+function panHeld(){return spaceHeld||squeezed}
+function beginPan(){
+ if(penContact)penContact.remove=null;
+ touches.clear();
 }
 function resetPen(){
- penContact=null;handPointer=handTouch=null;
- nativeHand=spaceHeld=squeezed=armed=usedHand=false;refreshPan();
-}
-function beginHand(){
- if(holdingHand())return;
- pressTime=performance.now();
- // A second tap cancels the pending drag. A press during an actual
- // stroke must never arm the next stroke as well.
- usedHand=armed||!!penContact;
- armed=false;
-}
-function endHand(cancelled){
- handTouch=handPointer=null;
- const now=performance.now();
- armed=!!prefs.tapPan&&!spaceHeld&&!cancelled&&!usedHand&&now-pressTime<350;
- refreshPan();
-}
-function cancelArmed(){
- if(armed){armed=false;refreshPan()}
+ penContact=null;
+ spaceHeld=squeezed=false;
 }
 function capture(el,id){
  // Failed or lost capture must not discard a live touch.
  try{el.setPointerCapture(id)}catch{}
 }
 // The native iPad host forwards continuous UIPencilInteraction phases.
-// Safari has no supported Pencil squeeze callback. Its controls are momentary too.
 window.luminaPencilSqueeze=held=>{
  squeezed=held===true&&!!art&&!document.hidden&&!document.querySelector('dialog[open]');
- refreshPan();
+ if(squeezed)beginPan();
 };
-// The optional iPad host handles the finger on a sibling view, outside
-// WebKit. Only the Pencil touches the web view during this gesture.
-window.luminaHandHold=held=>{
- nativeHand=held===true&&!!art&&!document.hidden&&!document.querySelector('dialog[open]');
- armed=false;
- refreshPan();
-};
-hand.onpointerdown=e=>{
- if(!art||e.button!==0||handPointer!==null)return;
- // Keep the modifier independent of the canvas input stream. Native
- // touch-action handles scrolling here. Never capture the finger on the button.
- beginHand();handPointer=e.pointerId;refreshPan();
-};
-function finishHandPointer(e){
- if(handPointer!==e.pointerId)return;
- handPointer=null;
- if(e.type==='pointercancel'&&handTouch!==null)return;
- endHand(e.type==='pointercancel');
-}
-hand.onpointerup=hand.onpointercancel=finishHandPointer;
-// Listen outside the button as well if capture is lost during multi-touch.
-window.addEventListener('pointerup',finishHandPointer,true);
-window.addEventListener('pointercancel',finishHandPointer,true);
-hand.oncontextmenu=e=>e.preventDefault();
-hand.onclick=e=>{
- // Keyboard and accessibility activation without a pointer sequence.
- if(prefs.tapPan&&e.detail===0&&!e.pointerType&&!holdingHand()){armed=!armed;refreshPan()}
-};
-document.addEventListener('pointerdown',e=>{
- if(armed&&e.target!==board&&e.target!==hand&&!overSheet(e))cancelArmed();
-},true);
-document.addEventListener('click',e=>{
- if(e.target!==board&&e.target!==hand)cancelArmed();
-},true);
 window.addEventListener('click',e=>{
- if((spaceHeld||holdingHand())&&e.target!==hand&&e.target!==board&&e.target.closest?.('#studio')){
+ if(spaceHeld&&e.target!==board&&e.target.closest?.('#studio')){
   e.preventDefault();e.stopImmediatePropagation();
  }
 },true);
@@ -401,20 +336,17 @@ function isSpace(e){
  return e.code==='Space'||e.key===' '||e.key==='Spacebar'||e.keyCode===32;
 }
 window.addEventListener('keydown',e=>{
- if(e.code==='Escape')cancelArmed();
  if(!isSpace(e)||!art||document.hidden||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
  if(document.querySelector('dialog[open]')||e.target?.isContentEditable||e.target?.matches?.('input,textarea,select'))return;
  e.preventDefault();
  if(spaceHeld||e.repeat)return;
- armed=false;
  spaceHeld=true;
- refreshPan();
+ beginPan();
 },true);
 window.addEventListener('keyup',e=>{
  if(!spaceHeld||!isSpace(e))return;
  e.preventDefault();
  spaceHeld=false;
- refreshPan();
 },true);
 window.addEventListener('blur',resetPen);
 window.addEventListener('pagehide',resetPen);
@@ -429,10 +361,7 @@ function penDown(source,id,event){
  penTime=performance.now();
  penContact={[source]:id,last:p,start:p,remove:null};
  touches.clear();
- if(panHeld()){
-  if(holdingHand())usedHand=true;
-  refreshPan();
- }else{
+ if(!panHeld()){
   // Defer removal until lift so dragging over an existing stone never erases it.
   const i=prefs.hardcore?spotAt(p.x,p.y):-1;
   if(art.done[i])penContact.remove=i;
@@ -458,10 +387,9 @@ function penEnd(source,id,cancelled=false,event){
  if(cancelled&&penContact[source==='pointer'?'touch':'pointer']!==undefined){
   delete penContact[source];return;
  }
- const wasPanning=panHeld(),remove=penContact.remove;
+ const remove=penContact.remove;
  penContact=null;
- if(wasPanning){armed=false;refreshPan()}
- else if(remove!==null)removePlacement(remove);
+ if(!panHeld()&&remove!==null)removePlacement(remove);
 }
 // Only recover a missing down from actual pressure/contact, never hover.
 // Keep movement in window capture so a retargeted Pencil can still drag.
@@ -479,8 +407,7 @@ function dragSample(source,id,e){
  penMove(source,id,e);
 }
 window.addEventListener('pointermove',e=>{
- if(!panHeld()||e.pointerId===handPointer)return;
- if(e.pointerType!=='pen'&&!(holdingHand()&&e.target===board&&!(e.width>65)))return;
+ if(!panHeld()||e.pointerType!=='pen')return;
  if(e.target===board&&penContact?.pointer===e.pointerId)return;
  if(penContact?.pointer===e.pointerId||(e.buttons&1)||e.pressure>0)dragSample('pointer',e.pointerId,e);
 },true);
@@ -497,25 +424,13 @@ function handleTouch(e){
  const start=e.type==='touchstart',move=e.type==='touchmove',cancel=e.type==='touchcancel';
  for(const t of e.changedTouches){
   if(t.target===board&&e.cancelable)e.preventDefault();
-  if(t.target!==hand||t.touchType==='stylus')continue;
-  if(start&&handTouch===null){
-   beginHand();handTouch=t.identifier;refreshPan();
-  }else if(!start&&!move&&handTouch===t.identifier){
-   handTouch=null;
-   if(!cancel||handPointer===null)endHand(cancel);
-  }
  }
  // Some multitouch moves update the live touch list but report only the
  // first contact in changedTouches. Read the Pencil from either list.
  const samples=move&&panHeld()&&e.touches?.length?e.touches:e.changedTouches;
  for(const t of samples){
   const id=t.identifier;
-  // A second canvas contact may lack a stylus type while a finger is down.
-  // Route it only through the drag handler, never through painting.
-  if(t.touchType!=='stylus'&&penContact?.touch!==id){
-   if(!holdingHand()||t.target!==board||id===handTouch||t.radiusX>32||t.radiusY>32)continue;
-   if(penContact?.touch!==undefined||(!start&&!move))continue;
-  }
+  if(t.touchType!=='stylus'&&penContact?.touch!==id)continue;
   if(start){
    if(t.target===board||(panHeld()&&overSheet(t)))
     penDown('touch',id,t);
@@ -531,8 +446,7 @@ board.onpointerdown=e=>{
  if(!art||(e.button!==0&&e.pointerType!=='pen'))return;
  e.preventDefault();
  if(spaceHeld&&e.pointerType==='touch')return;
- if(e.pointerType==='pen'||(holdingHand()&&!(e.width>65))){
-  if(e.pointerType!=='pen'&&penContact?.pointer!==undefined)return;
+ if(e.pointerType==='pen'){
   penDown('pointer',e.pointerId,e);capture(board,e.pointerId);return;
  }
  // Palm rejection only applies to fingers.
