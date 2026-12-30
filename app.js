@@ -134,10 +134,16 @@ function renderGallery(){
    cover.style.backgroundPositionX=['.16%','50%','99.84%'][p.demo%3];
    const offset=()=>{cover.style.backgroundPositionY=(cover.clientHeight/2-(Math.floor(p.demo/3)+.5)*cover.clientWidth*3.02/3)+'px'};
    const observer=new ResizeObserver(()=>{if(!cover.isConnected)observer.disconnect();else offset()});observer.observe(cover);
+   coverShine(cover,p.id);
   }else{
-   cover.style.background='center / cover no-repeat url('+p.thumb+')';
+   // Keep the entire thumbnail visible, with the sparkle layer inside it.
+   cover.classList.add('photoCover');
+   const picture=document.createElement('span'),img=new Image();
+   img.alt='';img.src=p.thumb;
+   picture.style.setProperty('--ratio',p.w/p.h);
+   picture.append(img);cover.append(picture);
+   coverShine(picture,p.id);
   }
-  coverShine(cover,p.id);
   card.querySelector('b').textContent=artTitle(p);
   card.querySelector('.track i').style.width=count*100/n+'%';
   card.querySelector('.progress>span:last-child').textContent=percent(count,n);
@@ -229,14 +235,19 @@ $('photo').onchange=async e=>{
  try{
   await img.decode();
   if($('create').hidden)return;
-  const factor=Math.min(1,1400/Math.max(img.width,img.height));
-  const source=sample(img,Math.max(1,Math.round(img.width*factor)),Math.max(1,Math.round(img.height*factor)));
-  const scale=Math.min(1,640/Math.max(source.width,source.height));
-  const thumb=sample(source,Math.max(1,Math.round(source.width*scale)),Math.max(1,Math.round(source.height*scale))).toDataURL('image/jpeg',.91);
-  const pattern=toPattern(source,target,colors);
+  // Use the decoded, oriented photo dimensions before any canvas rounding.
+  const width=img.naturalWidth,height=img.naturalHeight;
+  if(!width||!height)throw Error('Missing photo dimensions');
+  const factor=Math.min(1,1400/Math.max(width,height));
+  const source=sample(img,Math.max(1,Math.round(width*factor)),Math.max(1,Math.round(height*factor)));
+  const scale=Math.min(1,640/Math.max(width,height));
+  const thumb=sample(source,Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))).toDataURL('image/jpeg',.91);
+  const pattern=toPattern(source,target,colors,width/height);
   show('New artwork','<img class="image" alt="Pattern preview"><p id="spec"></p>');
   const field=nameField({name:file.name.replace(/\.[^.]+$/,'').slice(0,70)});
-  content.querySelector('img').src=patternPreview(pattern);
+  const preview=content.querySelector('img');
+  preview.style.setProperty('--ratio',pattern.w/pattern.h);
+  preview.src=patternPreview(pattern);
   $('spec').textContent=pattern.w+' × '+pattern.h+'  ·  '+fmt(pattern.cells.length)+(pattern.cells.length===1?' diamond':' diamonds')+'  ·  '+pattern.palette.length+(pattern.palette.length===1?' color':' colors');
   action('Start painting',()=>{
    const p={...pattern,name:field.value.trim()||'My artwork',thumb,id:newID()};

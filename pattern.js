@@ -10,9 +10,23 @@ function sample(image,w,h){
 }
 const MAX_CELLS=50000, COLOR_LIMIT=64;
 function dimensions(ratio,target=15000){
- const w=Math.min(target,4096,Math.max(1,Math.round(Math.sqrt(target*ratio))));
- const h=Math.min(4096,Math.floor(MAX_CELLS/w),Math.max(1,Math.round(target/w)));
- return {w,h};
+ // Work in long/short sides so rotating the photo just swaps the result.
+ const aspect=Math.max(ratio,1/ratio);
+ const ideal=Math.min(4096/aspect,Math.sqrt(target/aspect));
+ let best=Infinity,w=1,h=1;
+ // Prefer an exact ratio near the requested count. Each side must contain
+ // whole diamonds, so compare neighbouring rows instead of rounding twice.
+ const radius=Math.max(1,Math.ceil(ideal*.025));
+ for(let rows=Math.max(1,Math.floor(ideal)-radius);rows<=Math.ceil(ideal)+radius;rows++){
+  const limit=Math.min(4096,Math.floor(MAX_CELLS/rows),target);
+  if(rows>limit)break;
+  const cols=Math.min(limit,Math.max(rows,Math.round(rows*aspect)));
+  const countError=Math.abs(cols*rows-target)/target;
+  const ratioError=Math.abs(cols/rows/aspect-1);
+  const score=ratioError+countError*countError;
+  if(score<best){best=score;w=cols;h=rows}
+ }
+ return ratio<1?{w:h,h:w}:{w,h};
 }
 function validGrid(w,h,palette){
  const channel=t=>Number.isInteger(t)&&t>=0&&t<256;
@@ -30,11 +44,11 @@ function perceptual(r,g,b){
 function dist(a,b){
  return (a[0]-b[0])**2+1.5*((a[1]-b[1])**2+(a[2]-b[2])**2);
 }
-function toPattern(image,target=15000,colorCount=COLOR_LIMIT){
+function toPattern(image,target=15000,colorCount=COLOR_LIMIT,ratio=image.width/image.height){
  // Zero uses the available resolution and keeps only naturally occurring shades.
  if(!target)target=Math.min(MAX_CELLS,image.width*image.height);
  const k=Math.min(colorCount||COLOR_LIMIT,COLOR_LIMIT);
- const {w,h}=dimensions(image.width/image.height,target);
+ const {w,h}=dimensions(ratio,target);
  const data=sample(image,w,h).getContext('2d').getImageData(0,0,w,h).data;
  const n=w*h,pts=[],nearest=new Float64Array(n).fill(Infinity),centers=[],cells=new Uint8Array(n);
  for(let i=0;i<n;i++)pts.push(perceptual(linear[data[4*i]],linear[data[4*i+1]],linear[data[4*i+2]]));
