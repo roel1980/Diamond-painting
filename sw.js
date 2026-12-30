@@ -1,4 +1,4 @@
-const version='lumina-diamonds-v13';
+const version='lumina-diamonds-v14';
 const list=['./','./index.html','./account.html','./style.css','./pattern.js','./gems.js','./studio.js','./gpu.js','./firebase-config.js','./account.js','./firebase.js','./show.js','./app.js','./gallery.webp','./gem.svg','./400.woff','./700.woff','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version);

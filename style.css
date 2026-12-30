@@ -227,6 +227,17 @@ html:not(.leftHanded).painting{background:linear-gradient(to left,var(--paper) v
 
 #panHold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #panHold[aria-pressed=true]{background:var(--primary);color:white}
+#panHold{position:relative}
+#panHold[data-pan=drag]{box-shadow:0 0 0 3px white,0 0 0 5px var(--primary)}
+#panHold[data-pan=once]::after,#panHold[data-pan=wait]::after{
+ position:absolute;bottom:calc(100% + 13px);left:-4px;pointer-events:none;
+ background:#2c2145;color:white;border-radius:14px;padding:8px 13px;
+ font:700 14px DM,sans-serif;white-space:nowrap;box-shadow:var(--shadow);
+ content:"Drag once with Pencil"
+}
+.leftHanded #panHold::after{left:auto;right:-4px}
+#panHold[data-pan=wait]::after{content:"Or tap, release, then drag";opacity:0;animation:panHint .15s 1.4s forwards}
+@keyframes panHint{to{opacity:1}}
 @media(max-width:410px){
  .bottom .pill button:not(.playLabel){width:38px}
  .bottom .pill .playLabel{padding-inline:7px}

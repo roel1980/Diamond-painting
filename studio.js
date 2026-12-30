@@ -298,23 +298,40 @@ function pair(){
 let penContact=null,penTime=-Infinity,spaceHeld=false,squeezed=false;
 const hand=$('panHold');
 let handPointer=null,handTouch=null,interruptedAt=-Infinity;
+let armed=false,pressTime=0,usedHand=false;
+function holdingHand(){return handPointer!==null||handTouch!==null}
 function panHeld(){
- return squeezed||spaceHeld||handPointer!==null||handTouch!==null||!!penContact?.interruptedPan;
+ return squeezed||spaceHeld||holdingHand()||armed||!!penContact?.interruptedPan;
 }
 function refreshPan(){
- hand.setAttribute('aria-pressed',String(panHeld()));
+ const active=panHeld();
+ hand.setAttribute('aria-pressed',String(active));
+ hand.setAttribute('aria-label',armed?'Cancel next Pencil drag':'Tap or hold to pan with Pencil');
+ hand.setAttribute('data-pan',!active?'off':penContact?'drag':armed?'once':holdingHand()&&!usedHand?'wait':'held');
 }
 function resetPen(){
  penContact=null;handPointer=handTouch=null;interruptedAt=-Infinity;
- spaceHeld=squeezed=false;refreshPan();
+ spaceHeld=squeezed=armed=usedHand=false;refreshPan();
 }
-// WebKit can cancel the finger when a Pencil lands. Keep only the
-// overlapping stroke in that case. An actual lift always stops immediately.
+function beginHand(){
+ if(holdingHand())return;
+ pressTime=performance.now();
+ // A second tap cancels the pending drag. A press during an actual
+ // stroke must never arm the next stroke as well.
+ usedHand=armed||!!penContact;
+ armed=false;
+ interruptedAt=-Infinity;
+}
 function endHand(cancelled){
  handTouch=handPointer=null;
- interruptedAt=cancelled&&!penContact?performance.now():-Infinity;
+ const now=performance.now();
+ armed=!cancelled&&!usedHand&&now-pressTime<350;
+ interruptedAt=cancelled&&!penContact&&!usedHand?now:-Infinity;
  if(penContact)penContact.interruptedPan=cancelled;
  refreshPan();
+}
+function cancelArmed(){
+ if(armed){armed=false;refreshPan()}
 }
 function capture(el,id){
  // Failed or lost capture must not discard a live touch.
@@ -328,9 +345,9 @@ window.luminaPencilSqueeze=held=>{
 };
 hand.onpointerdown=e=>{
  if(!art||e.button!==0||handPointer!==null)return;
- e.preventDefault();
- handPointer=e.pointerId;interruptedAt=-Infinity;refreshPan();
- capture(hand,e.pointerId);
+ // Keep the modifier independent of the canvas input stream. Native
+ // touch-action handles scrolling here. Never capture the finger on the button.
+ beginHand();handPointer=e.pointerId;refreshPan();
 };
 function finishHandPointer(e){
  if(handPointer!==e.pointerId)return;
@@ -343,7 +360,18 @@ hand.onpointerup=hand.onpointercancel=finishHandPointer;
 window.addEventListener('pointerup',finishHandPointer,true);
 window.addEventListener('pointercancel',finishHandPointer,true);
 hand.oncontextmenu=e=>e.preventDefault();
+hand.onclick=e=>{
+ // Keyboard and accessibility activation without a pointer sequence.
+ if(e.detail===0&&!e.pointerType&&!holdingHand()){armed=!armed;refreshPan()}
+};
+document.addEventListener('pointerdown',e=>{
+ if(armed&&e.target!==board&&e.target!==hand&&!overSheet(e))cancelArmed();
+},true);
+document.addEventListener('click',e=>{
+ if(e.target!==board&&e.target!==hand)cancelArmed();
+},true);
 window.addEventListener('keydown',e=>{
+ if(e.code==='Escape')cancelArmed();
  if(e.code!=='Space'||!art||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
  e.preventDefault();spaceHeld=true;refreshPan();
 });
@@ -362,9 +390,11 @@ function penDown(source,id,event){
  penTime=performance.now();
  penContact={[source]:id,last:p,interruptedPan:penTime-interruptedAt<400};
  interruptedAt=-Infinity;
- if(penContact.interruptedPan)refreshPan();
  touches.clear();
- if(!panHeld())place(p.x,p.y);
+ if(panHeld()){
+  if(holdingHand())usedHand=true;
+  refreshPan();
+ }else place(p.x,p.y);
 }
 function penMove(source,id,event){
  if(!art||penContact?.[source]!==id)return;
@@ -382,37 +412,69 @@ function penEnd(source,id,cancelled=false){
  if(cancelled&&penContact[source==='pointer'?'touch':'pointer']!==undefined){
   delete penContact[source];return;
  }
- const wasInterrupted=penContact.interruptedPan;
+ const wasPanning=panHeld();
  penContact=null;
- if(wasInterrupted)refreshPan();
+ if(wasPanning){armed=false;refreshPan()}
 }
-// Track each contact by its original target, even when a single WebKit
-// event reports changes on both the hand button and the drawing surface.
+// Only recover a missing down from actual pressure/contact, never hover.
+// Keep movement in window capture so a retargeted Pencil can still drag.
+function overSheet(e){
+ const p=point(e);
+ if(p.x<0||p.x>=view.W||p.y<0||p.y>=view.H)return false;
+ return e.target===board||document.elementFromPoint(e.clientX,e.clientY)===board;
+}
+function dragSample(source,id,e){
+ if(!art||!panHeld())return;
+ if(!penContact){
+  if(!overSheet(e))return;
+  penDown(source,id,e);
+ }else if(penContact[source]===undefined)penContact[source]=id;
+ penMove(source,id,e);
+}
+window.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='pen'||!panHeld()||(e.target===board&&penContact?.pointer===e.pointerId))return;
+ if(penContact?.pointer===e.pointerId||(e.buttons&1)||e.pressure>0)dragSample('pointer',e.pointerId,e);
+},true);
+window.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='pen'||e.target===board||!panHeld()||!art)return;
+ // A grouped input stream can target the first finger's element.
+ if(overSheet(e))penDown('pointer',e.pointerId,e);
+},true);
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
+ if(e.pointerType==='pen'&&e.target!==board)penEnd('pointer',e.pointerId,type==='pointercancel');
+},true);
 function handleTouch(e){
  if(!art)return;
  const start=e.type==='touchstart',move=e.type==='touchmove',cancel=e.type==='touchcancel';
  for(const t of e.changedTouches){
-  if(t.target!==hand&&t.target!==board)continue;
-  if(e.cancelable)e.preventDefault();
-  if(t.target!==hand)continue;
+  if(t.target===board&&e.cancelable)e.preventDefault();
+  if(t.target!==hand||t.touchType==='stylus')continue;
   if(start&&handTouch===null){
-   handTouch=t.identifier;interruptedAt=-Infinity;refreshPan();
+   beginHand();handTouch=t.identifier;refreshPan();
   }else if(!start&&!move&&handTouch===t.identifier){
    handTouch=null;
    if(!cancel||handPointer===null)endHand(cancel);
   }
  }
- for(const t of e.changedTouches){
-  if(t.target!==board||t.touchType!=='stylus')continue;
-  if(start)penDown('touch',t.identifier,t);
-  else if(move)penMove('touch',t.identifier,t);
-  else penEnd('touch',t.identifier,cancel);
+ // Some multitouch moves update the live touch list but report only the
+ // first contact in changedTouches. Read the Pencil from either list.
+ const samples=move&&panHeld()&&e.touches?.length?e.touches:e.changedTouches;
+ for(const t of samples){
+  if(t.touchType!=='stylus')continue;
+  const id=t.identifier;
+  if(start){
+   if(t.target===board||(panHeld()&&overSheet(t)))
+    penDown('touch',id,t);
+  }else if(move){
+   if(panHeld())dragSample('touch',id,t);
+   else penMove('touch',id,t);
+  }else penEnd('touch',id,cancel);
  }
 }
 for(const type of ['touchstart','touchmove','touchend','touchcancel'])
- document.addEventListener(type,handleTouch,{capture:true,passive:false});
+ window.addEventListener(type,handleTouch,{capture:true,passive:false});
 board.onpointerdown=e=>{
- if(!art||e.button!==0)return;
+ if(!art||(e.button!==0&&e.pointerType!=='pen'))return;
  e.preventDefault();
  if(e.pointerType==='pen'){
   penDown('pointer',e.pointerId,e);capture(board,e.pointerId);return;
@@ -446,7 +508,9 @@ board.onpointercancel=e=>{
  if(e.pointerType==='pen')penEnd('pointer',e.pointerId,true);
  touches.delete(e.pointerId);
 };
-board.onlostpointercapture=board.onpointercancel;
+board.onlostpointercapture=e=>{
+ if(e.pointerType!=='pen')touches.delete(e.pointerId);
+};
 board.oncontextmenu=e=>e.preventDefault();
 board.addEventListener('wheel',e=>{e.preventDefault();const p=point(e);zoom(Math.exp(-e.deltaY*.003),p.x,p.y)},{passive:false});
 for(const type of ['gesturestart','gesturechange','gestureend'])document.addEventListener(type,e=>e.preventDefault(),{passive:false});

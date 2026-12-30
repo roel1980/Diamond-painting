@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="nl" class="leftHanded">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#eceaf4">
+<title>Lumina · Pencil-test</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+body{display:flex;flex-direction:column;background:#eceaf4}
+section{padding:calc(16px + var(--t)) 20px 14px;background:white;line-height:1.4}
+h1{font-size:21px;margin:0 0 6px}
+p{margin:0 0 8px}
+strong{color:var(--primary)}
+#report{display:flex;flex-wrap:wrap;gap:6px 20px;font-variant-numeric:tabular-nums}
+#desk{flex:1}
+#again{padding-inline:15px;width:auto;font-weight:bold}
+#studio{position:relative;min-height:0;flex:1}
+small{font-size:12px;color:#625878}
+</style>
+</head>
+<body>
+<section>
+<h1>Lumina · Pencil-test</h1>
+<p>Houd het handje rechts ingedrukt en sleep met je Pencil over het raster. De meting blijft staan als je loslaat. Je kunt ook alleen op het handje tikken en daarna slepen.</p>
+<div id="report">
+<span>Handje <strong id="modifier">–</strong></span>
+<span>Pencil op scherm <strong id="contact">–</strong></span>
+<span>Pencil bewogen <strong id="movement">–</strong></span>
+<span>Canvas verschoven <strong id="distance">–</strong></span>
+</div>
+<small>Deze test gebruikt een leeg proefcanvas en bewaart geen invoer. <span id="checks"></span></small>
+</section>
+<div id="studio">
+ <div id="desk">
+  <canvas id="board" aria-label="Proefcanvas"></canvas>
+  <div id="bursts"></div>
+  <div class="bottom tools">
+   <div class="pill"><button id="panHold" aria-label="Handje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-5.7a1.6 1.6 0 0 1 3.2 0V11 7a1.6 1.6 0 0 1 3.2 0v7c0 5-2.8 8-7 8-3 0-5-1.6-6.5-4L2.6 12a1.7 1.7 0 0 1 2.6-2.1L7 12z"/></svg></button></div>
+   <div class="pill"><button id="again">Opnieuw</button></div>
+  </div>
+ </div>
+</div>
+<div hidden>
+ <div id="frame"></div><div id="surface"></div><div id="colors"></div><div id="score"></div>
+ <div id="home"></div><div id="artName"></div><div id="undoPill"></div><div id="locator"></div>
+ <div id="replayPill"></div><button id="replay"></button><button id="fit"></button><button id="locate"></button><button id="in"></button><button id="out"></button><button id="back"></button><button id="undo"></button>
+</div>
+<script src="../pattern.js"></script>
+<script src="../gems.js"></script>
+<script src="../studio.js"></script>
+<script>
+'use strict';
+// Exercise the production input handlers without opening storage or loading an account.
+const prefs={mark:false},gpu=null,setupRenderer=()=>{},artTitle=()=>'Test',saveArt=()=>{},notice=()=>{};
+function fresh(){
+ openStudio({w:24,h:18,palette:[[111,67,211]],cells:new Uint8Array(432),done:new Uint8Array(432),undo:[],selected:0});
+}
+function verify(){
+ const r=board.getBoundingClientRect(),x=r.left+view.x,y=r.top+view.y;
+ const start=view.x;
+ function emit(el,phase,dx=0){
+  const down=phase!=='up';
+  el.dispatchEvent(new PointerEvent('pointer'+phase,{bubbles:true,cancelable:true,pointerType:el===hand?'touch':'pen',
+   pointerId:el===hand?3:6,buttons:down?1:0,pressure:down ? .5 : 0,clientX:x+dx,clientY:y}));
+ }
+ function check(ok,step){if(!ok)throw Error(step)}
+ emit(hand,'down');emit(board,'down');emit(board,'move',18);
+ check(view.x===start+18&&!placed,'vasthouden');
+ emit(hand,'up');emit(board,'move',30);emit(board,'up');
+ check(view.x===start+18&&!panHeld(),'loslaten');
+ emit(hand,'down');emit(hand,'up');check(armed,'tikken');
+ emit(board,'down');emit(board,'move',12);emit(board,'up');
+ check(view.x===start+30&&!panHeld()&&!placed,'eenmalig slepen');
+ emit(hand,'down');emit(board,'move',4);emit(board,'move',19);emit(board,'up');emit(hand,'up');
+ check(view.x===start+45&&!panHeld()&&!placed,'ontbrekend beginsignaal');
+ emit(board,'down');emit(board,'move',28);emit(board,'up');
+ check(placed===1&&view.x===start+45,'steentje plaatsen');
+}
+fresh();
+try{verify();$('checks').textContent='14 · Simulatie geslaagd.'}
+catch(err){$('checks').textContent='14 · Controleer '+err.message}
+let testStart,active=false;
+function clearReport(){
+ testStart={x:view.x,y:view.y};
+ for(const id of ['modifier','contact','movement','distance'])$(id).textContent='–';
+}
+function reset(){fresh();active=false;clearReport()}
+reset();$('again').onclick=reset;
+function report(e){
+ if(!e.isTrusted)return;
+ if(e.target===hand&&(e.type==='pointerdown'||e.type==='touchstart')&&!active){
+  clearReport();active=true;$('modifier').textContent='ingedrukt';
+ }
+ if(!active)return;
+ const stylus=e.pointerType==='pen'&&(e.buttons||e.pressure)||Array.from(e.touches||[]).some(t=>t.touchType==='stylus');
+ if(stylus&&(e.target!==hand||penContact)){
+  $('contact').textContent='ja';
+  if(e.type.endsWith('move'))$('movement').textContent='ja';
+ }
+ const pixels=Math.round(Math.hypot(view.x-testStart.x,view.y-testStart.y));
+ $('distance').textContent=pixels+' px';
+ if(!panHeld()){
+  active=false;$('modifier').textContent='losgelaten';
+  for(const id of ['contact','movement'])if($(id).textContent==='–')$(id).textContent='nee';
+ }else if(armed)$('modifier').textContent='één keer';
+}
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel'])
+ window.addEventListener(type,report,{passive:true});
+</script>
+</body>
+</html>

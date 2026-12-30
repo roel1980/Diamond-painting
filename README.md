@@ -20,7 +20,7 @@ Drag with one finger. Pinch or rotate with two. The target finds a remaining spo
 
 **Hardcore mode** is off by default. All colors remain available. Place a diamond on any empty symbol. Counts, checkmarks, highlighting and the target are hidden. The **Undo** button replaces the target and removes one placement at a time, including after reopening the painting. A full board unlocks Replay regardless of the colors used. Switching modes retains your work and restores your previous highlight preference.
 
-Hold the hand button with a finger or hold the space bar while dragging with Apple Pencil to pan in Safari. Lifting the finger or releasing the key ends panning. Normal Pencil taps still place one diamond each. An optional iPad host can pass continuous Apple Pencil Pro squeeze phases to the same control.
+Tap the hand, lift your finger and drag with Apple Pencil. The drag ends on Pencil lift and the next tap paints again. Tap the hand again to cancel. Where simultaneous input is available, hold the hand with one finger while dragging. A ring shows Pencil contact. Holding the space bar also enables panning. Normal Pencil taps still place one diamond each. An optional iPad host can pass continuous Apple Pencil Pro squeeze phases to the same control.
 
 ## Finish and replay
 
