@@ -8,11 +8,17 @@ function sample(image,w,h){
  ctx.fillStyle='white';ctx.fillRect(0,0,w,h);
  ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,w,h);return c;
 }
-function dimensions(ratio) {
- let w=Math.max(1,Math.round(Math.sqrt(15000*ratio)));
- let h=Math.max(1,Math.round(Math.sqrt(15000/ratio)));
- if(w>h)w=Math.round(15000/h);else h=Math.round(15000/w);
+const MAX_CELLS=50000, COLOR_LIMIT=45;
+function dimensions(ratio,target=15000){
+ const w=Math.min(4096,Math.max(1,Math.round(Math.sqrt(target*ratio))));
+ const h=Math.min(4096,Math.floor(MAX_CELLS/w),Math.max(1,Math.round(target/w)));
  return {w,h};
+}
+function validGrid(w,h,palette){
+ const channel=t=>Number.isInteger(t)&&t>=0&&t<256;
+ return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w*h<=MAX_CELLS&&
+  w<=16384&&h<=16384&&Array.isArray(palette)&&palette.length>0&&palette.length<=COLOR_LIMIT&&
+  palette.every(c=>Array.isArray(c)&&c.length===3&&c.every(channel));
 }
 const linear=Array.from({length:256},(_,i)=>i<=10?i/3294.6:((i/255+.055)/1.055)**2.4);
 function perceptual(r,g,b){
@@ -24,8 +30,9 @@ function perceptual(r,g,b){
 function dist(a,b){
  return (a[0]-b[0])**2+1.5*((a[1]-b[1])**2+(a[2]-b[2])**2);
 }
-function toPattern(image,k=36){
- const {w,h}=dimensions(image.width/image.height);
+function toPattern(image,target=15000){
+ const k=COLOR_LIMIT;
+ const {w,h}=dimensions(image.width/image.height,target);
  const data=sample(image,w,h).getContext('2d').getImageData(0,0,w,h).data;
  const n=w*h,pts=[],nearest=new Float64Array(n).fill(Infinity),centers=[],cells=new Uint8Array(n);
  for(let i=0;i<n;i++)pts.push(perceptual(linear[data[4*i]],linear[data[4*i+1]],linear[data[4*i+2]]));
@@ -61,7 +68,29 @@ function toPattern(image,k=36){
    if(idx<0)idx=palette.push(rgb)-1;
    remap[i]=idx;
   });
- return {w,h,palette,cells:cells.map(i=>remap[i]),done:new Uint8Array(n),selected:0,undo:[]};
+ const grid=cells.map(i=>remap[i]);
+ // Very flat source images may have fewer than 45 distinct RGB values.
+ // Subdivide broad areas into adjacent shades, keeping each symbol usable.
+ if(palette.length<COLOR_LIMIT){
+  const used=new Set(palette.map(c=>c.join()));
+  const groups=palette.map(()=>[]);
+  grid.forEach((v,i)=>groups[v].push(i));
+  while(palette.length<COLOR_LIMIT){
+   const largest=groups.reduce((a,b)=>a.length>=b.length?a:b);
+   if(largest.length<2)break;
+   const source=palette[grid[largest[0]]];
+   // The 64 offsets below always include an unused shade.
+   let shade;
+   for(let i=1;i<64;i++){
+    shade=source.map((v,j)=>v+((i>>(j*2))&3)*(v>127?-1:1));
+    if(!used.has(shade.join()))break;
+   }
+   const part=largest.splice(Math.ceil(largest.length/2));
+   part.forEach(i=>grid[i]=palette.length);
+   groups.push(part);palette.push(shade);used.add(shade.join());
+  }
+ }
+ return {w,h,palette,cells:grid,done:new Uint8Array(n),selected:0,undo:[]};
 }
 function patternPreview(p){
  const c=canvas(p.w,p.h),ctx=c.getContext('2d'),img=ctx.createImageData(p.w,p.h);

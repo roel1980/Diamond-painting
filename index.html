@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -25,24 +25,59 @@
 <main id="home">
  <header><div class="wrap bar">
     <div class="brand"><img src="gem.svg" alt="">Lumina</div>
-    <div class="row"><button id="help" class="round" data-icon="help" aria-label="Uitleg"></button>
-    <button id="settings" class="round" data-icon="settings" aria-label="Instellingen"></button>
-    <button id="full" class="round" data-icon="full" aria-label="Volledig scherm"></button>
-    <button id="account" class="round" aria-label="Mijn account" disabled><span id="avatar" data-icon="person"></span>Mijn account</button></div>
+    <div class="row"><button id="help" class="round" data-icon="help" aria-label="Help"></button>
+    <button id="settings" class="round" data-icon="settings" aria-label="Settings"></button>
+    <button id="full" class="round" data-icon="full" aria-label="Full screen"></button>
+    <button id="account" class="round" aria-label="My account" disabled><span id="avatar" data-icon="person"></span>My account</button></div>
  </div></header>
- <button id="updateReady" hidden>Nieuwe versie beschikbaar · Tik om te openen</button>
+ <button id="updateReady" hidden>Update available · Tap to open</button>
  <section class="wrap">
- <div class="toolbar"><h1>Mijn kunstwerken</h1>
- <nav id="filter" aria-label="Filter kunstwerken"><button aria-pressed="true">Alle</button><button>Bezig</button><button>Voltooid</button></nav>
+ <div class="toolbar"><h1>My artwork</h1>
+ <nav id="filter" aria-label="Filter artwork"><button aria-pressed="true">All</button><button>In progress</button><button>Completed</button></nav>
  </div>
  <div id="gallery">
   <button id="add">
     <span id="jewels"><canvas width="440" height="210" aria-hidden="true"></canvas><i data-icon="plus"></i></span>
-    <strong>Kunstwerk toevoegen</strong><span>Uit Foto’s of Bestanden</span>
+    <strong>Add artwork</strong><span>From a photo or Lumina file</span>
   </button>
  </div>
  <p id="empty" hidden></p>
  </section>
+</main>
+<main id="create" hidden>
+ <header><div class="wrap bar">
+  <button class="round" id="cancelAdd" data-icon="left" aria-label="Back to gallery"></button>
+  <h1 tabindex="-1" id="createTitle">Add artwork</h1>
+  <img src="gem.svg" width="40" alt="Lumina">
+ </div></header>
+ <div class="steps">
+  <section>
+   <h2><span>1</span>Choose your diamond count</h2>
+   <div class="quantities">
+    <div><label for="stones">Diamonds</label>
+     <div class="stepper"><button data-step="-1000" aria-label="Fewer diamonds" data-icon="minus"></button><input id="stones" type="number" inputmode="numeric" min="100" max="50000" value="15000" aria-describedby="stoneRange"><button data-step="1000" aria-label="More diamonds" data-icon="plus"></button></div>
+     <small id="stoneRange">100 – 50,000</small>
+    </div>
+    <div class="fixedColors"><canvas id="sampleColors" width="360" height="72" aria-hidden="true"></canvas><strong>45 colors</strong><small>Matched to your photo</small></div>
+   </div>
+  </section>
+  <section>
+   <h2><span>2</span>Create your pattern with AI</h2>
+   <p>Tap <strong>Copy prompt</strong>. In an AI chat that can create files, attach your photo, paste the prompt and send it. Download the file you get back and save it to <strong>Files</strong> on your iPad.</p>
+   <div class="promptBox">
+    <button id="copyPrompt" aria-label="Copy prompt"><span data-icon="copy"></span><span id="copyLabel" aria-live="polite">Copy prompt</span></button>
+    <textarea id="promptText" rows="4" readonly aria-label="AI prompt" spellcheck="false"></textarea>
+   </div>
+  </section>
+  <section class="importStep">
+   <div><h2><span>3</span>Open your pattern</h2>
+   <p>Select the <strong>.lumina.json</strong> file you saved in Files. If you already have one, you can skip the first two steps.</p></div>
+   <button id="chooseImage"><span data-icon="folder"></span>Choose image</button>
+   <input type="file" id="patternFile" accept=".json,application/json" hidden>
+   <p id="fileError" role="alert" hidden></p>
+  </section>
+  <button id="fromPhoto">Use a photo without AI</button>
+ </div>
 </main>
 <input type="file" id="photo" accept="image/*" hidden>
 <section id="studio" hidden>
@@ -50,18 +85,17 @@
   <div id="frame" hidden></div><canvas id="surface" hidden aria-hidden="true"></canvas>
   <canvas id="board" aria-label="Diamond painting"></canvas>
   <div class="top tools">
-   <div class="pill"><button id="back" data-icon="left" aria-label="Terug naar overzicht"></button>
+   <div class="pill"><button id="back" data-icon="left" aria-label="Back to gallery"></button>
    <div id="details"><b id="artName"></b><small id="score"></small></div></div>
-   <div class="pill"><button id="undo" data-icon="undo" aria-label="Laatste diamant terugnemen"></button><button data-icon="eye" id="preview" aria-pressed="false" aria-label="Bekijk alle diamanten"></button><button data-icon="settings" id="options" aria-label="Instellingen"></button></div>
+   <div class="pill"><button data-icon="settings" id="options" aria-label="Settings"></button></div>
   </div>
   <div class="bottom tools">
-   <div class="pill"><button id="out" data-icon="minus" aria-label="Uitzoomen"></button><button id="fit" data-icon="fit" aria-label="Passend maken en rechtzetten"></button><button id="in" data-icon="plus" aria-label="Inzoomen"></button></div>
-   <div class="pill"><button id="locate" data-icon="target" aria-label="Zoek een open rondje van deze kleur"></button></div>
+   <div class="pill"><button id="out" data-icon="minus" aria-label="Zoom out"></button><button id="fit" data-icon="fit" aria-label="Fit and straighten"></button><button id="in" data-icon="plus" aria-label="Zoom in"></button></div>
+   <div class="pill"><button id="locate" data-icon="target" aria-label="Find a spot for this color"></button></div>
   </div>
-  <button id="leavePreview" hidden>Voorbeeld sluiten</button>
  </div>
- <aside><b>Kleuren</b><div id="colors"></div></aside>
+ <aside aria-label="Colors"><div id="colors"></div></aside>
 </section>
-<dialog id="modal"><div class="dialogHead"><h2 id="modalTitle"></h2><button class="round" id="close" data-icon="close" aria-label="Sluiten"></button></div><div id="content"></div></dialog>
+<dialog id="modal"><div class="dialogHead"><h2 id="modalTitle"></h2><button class="round" id="close" data-icon="close" aria-label="Close"></button></div><div id="content"></div></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

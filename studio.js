@@ -1,16 +1,16 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const fmt=n=>n.toLocaleString('nl-NL');
+const fmt=n=>n.toLocaleString('en-US');
 function percent(placed,total){
  if(!placed)return '0%';
  if(placed===total)return '100%';
  const value=placed*100/total;
- return value<.1?'< 0,1%':(Math.floor(value*10)/10).toLocaleString('nl-NL')+'%';
+ return value<.1?'< 0,1%':(Math.floor(value*10)/10).toLocaleString('en-US')+'%';
 }
 const board=$('board'),ctx=board.getContext('2d');
 const view={x:0,y:0,s:1,a:0,W:0,H:0,d:1};
 let baseColors=[];
-let art=null,remaining=[],placed=0,atlas,paper,seeds,preview=false,scheduled=false,flash=null;
+let art=null,remaining=[],placed=0,atlas,paper,seeds,scheduled=false,flash=null;
 const touches=new Map();
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
 function fitScale(){
@@ -52,10 +52,19 @@ function zoom(factor,x=view.W/2,y=view.H/2){
 function redraw(){
  if(!scheduled){scheduled=true;requestAnimationFrame(draw)}
 }
+// Render one last frame without sparkle after the final camera movement.
+let lastPose=null,sparkling=false,stopSparkle;
 function draw(now){
  scheduled=false;if(!art)return;
  const {W,H,d,x,y,s,a}=view,{w,h,palette,cells,selected,done}=art;
- const fast=gpu?.paint()||false;
+ const pose=[x,y,s,a];
+ if(lastPose&&pose.some((v,i)=>v!==lastPose[i])&&prefs.sparkle&&placed){
+  sparkling=true;clearTimeout(stopSparkle);
+  stopSparkle=setTimeout(()=>{sparkling=false;redraw()},75);
+ }
+ lastPose=pose;
+ const glint=prefs.sparkle&&sparkling;
+ const fast=gpu?.paint(glint)||false;
  $('surface').hidden=$('frame').hidden=!fast;
  if(fast&&!flash){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,board.width,board.height);return}
  const corners=[[0,0],[0,H],[W,0],[W,H]].map(p=>local(...p));
@@ -74,14 +83,14 @@ function draw(now){
  const glints=[],normal=s<13?0:1;
  for(let row=top;row<bottom;row++){
   for(let col=left;col<right;col++){
-   const i=row*w+col,v=cells[i],filled=preview||done[i];
+   const i=row*w+col,v=cells[i],filled=done[i];
    let tile=v===selected&&prefs.mark?2:normal,size=1;
    if(filled){
     ctx.fillStyle=baseColors[v];ctx.fillRect(col,row,1,1);
     const t=seeds[i]+moving*(.8+seeds[i]*.5)+.07*Math.sin(col*.12+row*.16);
     const phase=t-Math.floor(t);
     tile=3+Math.floor(phase*16);
-    if(prefs.sparkle&&phase<.055&&seeds[i]<.45){
+    if(glint&&phase<.055&&seeds[i]<.45){
      const glow=Math.sin(phase*Math.PI/.055)**3;
      if(glow>.1)glints.push([col+.29,row+.26,glow]);
     }
@@ -101,8 +110,6 @@ function draw(now){
   ctx.globalAlpha=1-animation;
   if(flash.find){
    ctx.beginPath();ctx.arc(cx,cy,.55+animation,0,tau);ctx.strokeStyle='#7b3af1';ctx.lineWidth=.11;ctx.stroke();
-  }else if(prefs.sparkle){
-   for(let j=0;j<5;j++)star(ctx,cx+Math.cos(j*2.51)*(.35+animation),cy+Math.sin(j*2.51)*(.35+animation),.36*(1-animation));
   }
   if(animation<1)redraw();else flash=null;
  }
@@ -110,22 +117,20 @@ function draw(now){
 }
 function updateScores(){
  $('score').textContent=percent(placed,art.cells.length)+'  ·  '+fmt(placed)+' / '+fmt(art.cells.length);
- $('undo').disabled=preview||!art.undo.length;
- $('locate').disabled=preview||!remaining[art.selected];
+ $('locate').disabled=!remaining[art.selected];
  Array.from($('colors').children).forEach((b,j)=>{
-  b.setAttribute('aria-pressed',j===art.selected);
-  b.querySelector('small').textContent=remaining[j]?fmt(remaining[j]):'✓';
-  b.setAttribute('aria-label','Kleur '+marks[j]+', nog '+remaining[j]);
+  const complete=remaining[j]===0;
+  b.classList.toggle('complete',complete);
+  b.setAttribute('aria-disabled',complete);
+  b.setAttribute('aria-pressed',!complete&&j===art.selected);
+  b.querySelector('small').textContent=complete?'✓':fmt(remaining[j]);
+  b.setAttribute('aria-label','Color '+marks[j]+(complete?', completed':', '+fmt(remaining[j])+' left'));
  });
 }
 function select(idx,reveal=false){
  art.selected=idx;
- if(preview)setPreview(false);
  updateScores();redraw();
  if(reveal)$('colors').children[idx].scrollIntoView({block:'nearest'});
-}
-function setPreview(v){
- preview=v;$('preview').setAttribute('aria-pressed',v);$('leavePreview').hidden=!v;updateScores();redraw();
 }
 function locate(){
  const center=local(view.W/2,view.H/2);
@@ -140,34 +145,30 @@ function locate(){
  flash={i:target,start:performance.now(),find:true};
 }
 function place(x,y){
- if(!art||preview||!remaining[art.selected])return;
+ if(!art||!remaining[art.selected])return;
  const pt=local(x,y),{w,h,cells,done,selected}=art;
  let col=Math.floor(pt.x),row=Math.floor(pt.y);
  if(col<0||row<0||col>=w||row>=h)return;
  const i=row*w+col;
  if(done[i])return;
  if(cells[i]!==selected){
-  if(view.s<13)notice('Zoom in of tik op het vizier om kleur '+marks[selected]+' te vinden.');
+  if(view.s<13)notice('Zoom in or tap the target to find color '+marks[selected]+'.');
   return;
  }
  done[i]=1;gpu?.change(i);art.undo.push(i);placed++;remaining[selected]--;
  flash={i,start:performance.now()};
  if(!remaining[selected]){
-  if(placed===cells.length){notice('Voltooid! Alle '+fmt(placed)+' diamantjes liggen op hun plek.');fit()}
-  else{notice('Kleur '+marks[selected]+' is klaar!');select(remaining.findIndex(n=>n>0),true)}
+  if(placed===cells.length){notice('Complete! All '+fmt(placed)+' diamonds are in place.');fit()}
+  else notice('Color '+marks[selected]+' complete. Choose another color.')
  }
  updateScores();redraw();saveArt(art);
-}
-function undo(){
- if(!art.undo.length||preview)return;
- const i=art.undo.pop(),v=art.cells[i];
- art.done[i]=0;gpu?.change(i);remaining[v]++;placed--;flash=null;select(v,true);saveArt(art);
 }
 function setStudioMode(value){
  document.documentElement.classList.toggle('painting',value);
  document.querySelector('meta[name=theme-color]').content=value?'#eceaf4':'#faf9fe';
 }
 function openStudio(p){
+ clearTimeout(stopSparkle);lastPose=null;sparkling=false;
  art=p;placed=0;flash=null;touches.clear();
  remaining=p.palette.map(()=>0);
  const colors=$('colors');colors.replaceChildren();
@@ -187,11 +188,11 @@ function openStudio(p){
   const b=document.createElement('button');b.className='swatch';
   const c=canvas(112,112);gem(c.getContext('2d'),56,56,54,rgb,j*.137);
   const label=document.createElement('span');label.textContent=marks[j];label.append(document.createElement('small'));
-  b.append(c,label);b.onclick=()=>{select(j);saveArt(p,false)};colors.append(b);
+  b.append(c,label);b.onclick=()=>{if(remaining[j]){select(j);saveArt(p,false)}};colors.append(b);
  });
  setStudioMode(true);
- $('artName').textContent=p.name;$('home').hidden=true;$('studio').hidden=false;
- setPreview(false);resize(true);colors.scrollTop=0;select(p.selected,true);
+ $('artName').textContent=artTitle(p);$('home').hidden=true;$('studio').hidden=false;
+ resize(true);colors.scrollTop=0;select(p.selected,true);
  if(p.camera){
   const {u,v,scale,angle}=p.camera;anchor({x:u,y:v},view.W/2,view.H/2,scale,angle);
  }
@@ -246,9 +247,8 @@ board.onpointercancel=board.onlostpointercapture=e=>touches.delete(e.pointerId);
 board.oncontextmenu=e=>e.preventDefault();
 board.addEventListener('wheel',e=>{e.preventDefault();const p=point(e);zoom(Math.exp(-e.deltaY*.003),p.x,p.y)},{passive:false});
 for(const type of ['gesturestart','gesturechange','gestureend'])document.addEventListener(type,e=>e.preventDefault(),{passive:false});
-$('undo').onclick=undo;$('fit').onclick=fit;$('locate').onclick=locate;
+$('fit').onclick=fit;$('locate').onclick=locate;
 $('in').onclick=()=>zoom(1.6);$('out').onclick=()=>zoom(1/1.6);
-$('preview').onclick=()=>setPreview(!preview);$('leavePreview').onclick=()=>setPreview(false);
 $('back').onclick=exitStudio;
 window.addEventListener('pagehide',rememberView);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){touches.clear();rememberView()}});

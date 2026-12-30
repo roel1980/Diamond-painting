@@ -1,5 +1,5 @@
 'use strict';
-const marks=Array.from('ABCDEFGHJKLMNPQRSTUVWXYZ123456789★♥◆▲✚●☀♦≡✿♫☾');
+const marks=Array.from('ABCDEFGHJKLMNPQRSTUVWXYZ123456789★♥◆▲✚●☀♦≡✿♫☾').map(s=>/[☀♥♦]/.test(s)?s+'\uFE0E':s);
 const tau=Math.PI*2;
 function mix(rgb,amt){
  return 'rgb('+rgb.map(v=>Math.round(amt<0?v*(1+amt):v+(255-v)*amt)).join(',')+')';

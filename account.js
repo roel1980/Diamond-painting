@@ -31,12 +31,12 @@ const profiles=(()=>{
   }catch{storageWarning()}
  }
  function status(){
-  if(!user)return 'Je kunstwerken staan op dit apparaat.';
+  if(!user)return 'Your artwork is saved on this device.';
   if(error)return error;
-  if(!navigator.onLine)return 'Offline. Je werk blijft op dit apparaat en wordt later bijgewerkt.';
-  if(loading)return 'Bezig met synchroniseren…';
-  if(pending().length)return 'Lokaal bewaard. Er staan wijzigingen klaar om te synchroniseren.';
-  return lastSync?'Gesynchroniseerd om '+new Date(lastSync).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})+'.':'Nog niet gesynchroniseerd.';
+  if(!navigator.onLine)return 'Offline. Your work is saved on this device and will sync when you reconnect.';
+  if(loading)return 'Syncing…';
+  if(pending().length)return 'Saved on this device. Changes are waiting to sync.';
+  return lastSync?'Last synced at '+new Date(lastSync).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})+'.':'Not synced yet.';
  }
  function header(){
   const b=$('account');b.disabled=!ready||signing;
@@ -44,24 +44,28 @@ const profiles=(()=>{
   else $('avatar').innerHTML=icon('person');
   b.classList.toggle('connected',!!user);
   b.classList.toggle('pending',!!user&&!!(error||pending().length||loading||!lastSync));
-  b.title='Mijn account · '+status();b.setAttribute('aria-label',b.title);
+  b.title='My account · '+status();b.setAttribute('aria-label',b.title);
   if($('syncInfo'))$('syncInfo').textContent=status();
  }
  function message(e){
   return ({
-   'auth/popup-blocked':'Sta pop-ups voor Lumina toe in Safari en probeer het opnieuw.',
-   'auth/popup-closed-by-user':'Aanmelden geannuleerd.',
-   'auth/unauthorized-domain':'Voeg roel1980.github.io toe aan de toegestane domeinen in Firebase Authentication.',
-   'auth/operation-not-allowed':'Activeer Google in Firebase Authentication.',
-   'auth/configuration-not-found':'Activeer Firebase Authentication voor Lumina.',
-   'permission-denied':'Firestore geeft geen toegang. Controleer de Lumina-regels. Je lokale werk blijft bewaard.',
-   'not-found':'Controleer of de standaarddatabase van Firestore bestaat.',
-   'invalid-pattern':'Dit opgeslagen patroon kon niet veilig worden geopend. De lokale kopie blijft bewaard.'
-  })[e?.code]||'Synchronisatie is niet gelukt. Je werk blijft op dit apparaat. Probeer het opnieuw.';
+   'auth/popup-blocked':'Allow pop-ups for Lumina in Safari and try again.',
+   'auth/popup-closed-by-user':'Sign-in canceled.',
+   'auth/unauthorized-domain':'Add roel1980.github.io to the authorized domains in Firebase Authentication.',
+   'auth/operation-not-allowed':'Enable Google in Firebase Authentication.',
+   'auth/configuration-not-found':'Enable Firebase Authentication for Lumina.',
+   'permission-denied':'Firestore denied access. Check the rules for Lumina. Your local work is safe.',
+   'not-found':'Check that the default Firestore database exists.',
+   'invalid-pattern':'Unable to open the saved pattern. Your local copy is safe.'
+  })[e?.code]||'Sync failed. Your work is safe on this device. Please try again.';
  }
  // The immutable pattern includes the gallery image. Only the compact
  // placement order, name and revision are sent on subsequent writes.
- function encode(bytes){return btoa(String.fromCharCode(...bytes))}
+ function encode(bytes){
+  let binary='';
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(binary);
+ }
  function history(p){
   const bytes=new Uint8Array((p.undo?.length||0)*2);
   p.undo?.forEach((v,i)=>{bytes[i*2]=v&255;bytes[i*2+1]=v>>8});
@@ -69,7 +73,7 @@ const profiles=(()=>{
  }
  function invalid(){throw Object.assign(Error('Invalid pattern'),{code:'invalid-pattern'})}
  function decode(str){
-  if(typeof str!=='string'||str.length>44000)invalid();
+  if(typeof str!=='string'||str.length>4*Math.ceil(MAX_CELLS*2/3))invalid();
   return Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
  }
  function moves(str,n){
@@ -84,7 +88,7 @@ const profiles=(()=>{
  function model(p){
   if(!p.cells)return null;
   let thumb=p.thumb||'';
-  if(thumb.length>780000)thumb=patternPreview(p);
+  if(thumb.length>650000)thumb=patternPreview(p);
   return JSON.stringify({w:p.w,h:p.h,palette:p.palette,cells:encode(p.cells),thumb});
  }
  function unpack(id,d){
@@ -95,8 +99,7 @@ const profiles=(()=>{
   if(id.startsWith('demo'))p.demo=Number(id[4]);
   if(!d.model&&p.demo!==undefined)return p;
   const {w,h,palette,cells,thumb}=JSON.parse(d.model);
-  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>16000||
-    !Array.isArray(palette)||palette.length<1||palette.length>45||!palette.every(c=>Array.isArray(c)&&c.length===3&&c.every(t=>Number.isInteger(t)&&t>=0&&t<256)))invalid();
+  if(!validGrid(w,h,palette))invalid();
   const grid=decode(cells);
   if(grid.length!==w*h||grid.some(v=>v>=palette.length))invalid();
   const undo=moves(d.moves,w*h),done=new Uint8Array(w*h);undo.forEach(i=>done[i]=1);
@@ -123,7 +126,7 @@ const profiles=(()=>{
   return withProgress({...p,name:p.name===p.baseName?other.name:p.name,updated:Math.max(p.updated,other.updated)},order);
  }
  function sibling(p){
-  const copy={...p,id:newID(),name:p.name.slice(0,60)+' (kopie)',thumb:p.thumb||patternPreview(p)};
+  const copy={...p,id:newID(),name:p.name.slice(0,60)+' (copy)',thumb:p.thumb||patternPreview(p)};
   for(const key of ['demo','rev','base','baseName','dirty'])delete copy[key];
   saveArt(copy);
  }
@@ -160,7 +163,7 @@ const profiles=(()=>{
    if(p.cells)sibling(p);
    install(result.conflict);
    if(art===p)exitChanged();
-   notice('De andere versie is apart bewaard. Bekijk je kunstwerken.',5000);
+   notice('Both versions are saved in your gallery.',5000);
    return;
   }
   if(art===p){
@@ -176,7 +179,8 @@ const profiles=(()=>{
  function reopen(p){
   const middle=local(view.W/2,view.H/2),s=view.s,a=view.a;
   p.selected=Math.min(art.selected,p.palette.length-1);
-  openStudio(p);anchor(middle,view.W/2,view.H/2,s,a);
+  const scroll=$('colors').scrollTop;
+  openStudio(p);$('colors').scrollTop=scroll;anchor(middle,view.W/2,view.H/2,s,a);
  }
  async function pull(token){
   const docs=await sdk.getDocs(scope);
@@ -255,10 +259,10 @@ const profiles=(()=>{
   importable=[];modal.close();changeFilter(0);sync();
  }
  function offer(){
-  show('Werk meenemen?','<p id="transfer"></p><p>Je lokale kopieën blijven bewaard. Als een patroon al in je account staat met andere voortgang, bewaart Lumina beide versies.</p>');
+  show('Copy your artwork?','<p id="transfer"></p><p>Your local copies will stay on this device. If the same pattern has different progress in your account, Lumina keeps both versions.</p>');
   const n=importable.reduce((total,p)=>total+p.undo.length,0);
-  $('transfer').textContent='Kopieer '+importable.length+' '+(importable.length===1?'kunstwerk':'kunstwerken')+' met '+fmt(n)+' gelegde steentjes naar '+(user.email||'je Google-account')+'?';
-  action('Meenemen',copyLocal,'primary');action('Nu niet',()=>modal.close());
+  $('transfer').textContent='Copy '+importable.length+(importable.length===1?' artwork':' artworks')+' with '+fmt(n)+' placed diamonds to '+(user.email||'your Google account')+'?';
+  action('Copy artwork',copyLocal,'primary');action('Not now',()=>modal.close());
  }
  async function switchProfile(next,ask=false){
   const token=++session;clearTimeout(pushTimer);clearTimeout(retryTimer);
@@ -291,9 +295,9 @@ const profiles=(()=>{
    const result=await sdk.signInWithPopup(auth,provider);
    await switchProfile(result.user,true);
   }catch(e){
-   show('Aanmelden niet voltooid','<p id="authError"></p>');
-   $('authError').textContent=e.code?.startsWith('auth/')?message(e):'Aanmelden is niet gelukt. Controleer je verbinding.';
-   action('Opnieuw proberen',login,'primary');
+   show('Sign-in failed','<p id="authError"></p>');
+   $('authError').textContent=e.code?.startsWith('auth/')?message(e):'Check your internet connection and try again.';
+   action('Try again',login,'primary');
   }finally{signing=false;header()}
  }
  async function logout(){
@@ -302,24 +306,24 @@ const profiles=(()=>{
   try{
    if(navigator.onLine&&pending().length)await sync();
    await sdk.signOut(auth);await switchProfile(null);
-   notice('Uitgelogd. Je ziet nu je lokale kunstwerken.');
-  }catch{notice('Uitloggen is niet gelukt. Probeer het opnieuw.')}
+   notice('Signed out. You can now see your local artwork.');
+  }catch{notice('Could not sign out. Please try again.')}
   finally{signing=false;header()}
  }
  function panel(){
   if(user){
-   show('Mijn account','<p class="identity"></p><p id="syncInfo" role="status"></p>');
+   show('My account','<p class="identity"></p><p id="syncInfo" role="status"></p>');
    content.querySelector('.identity').textContent=user.email||user.displayName||'Google';
-   action('Nu synchroniseren',()=>sync(true),'primary');
-   if(importable.length)action('Lokaal werk meenemen',offer);
-   action('Uitloggen',logout);header();
+   action('Sync now',()=>sync(true),'primary');
+   if(importable.length)action('Copy local artwork',offer);
+   action('Sign out',logout);header();
   }else{
-   show('Mijn account','<p>Log in met Google om je kunstwerken en voortgang op je andere apparaten te openen. De eerste keer maakt Lumina een account voor je aan.</p><p>Je kiest zelf of je bestaande werk meegaat. Lumina bewaart het patroon, de voorbeeldafbeelding en je voortgang.</p>');
+   show('My account','<p>Sign in with Google to access your artwork and progress on your other devices. Lumina creates your account the first time you sign in.</p><p>You decide whether to copy your local artwork to your account. Lumina saves your patterns, thumbnails and progress.</p>');
    if(auth){
-    const b=action('Inloggen met Google',login,'google');
+    const b=action('Sign in with Google',login,'google');
     b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5 5 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76A6.6 6.6 0 0 1 5.8 14.1H2.1v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.1a11 11 0 0 0 0 9.88z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.55 10.55 0 0 0 12 1a11 11 0 0 0-9.9 6.06L5.8 9.9A6.57 6.57 0 0 1 12 5.38z"/></svg>');
-   }else content.insertAdjacentHTML('beforeend','<p id="syncInfo">Google-login is nog niet beschikbaar. Je kunt lokaal verder werken.</p>');
-   action('Lokaal verdergaan',()=>modal.close());
+   }else content.insertAdjacentHTML('beforeend','<p id="syncInfo">Google sign-in is unavailable. You can keep working on this device.</p>');
+   action('Continue on this device',()=>modal.close());
   }
  }
  async function init(){
@@ -336,6 +340,7 @@ const profiles=(()=>{
    if(location.hash!=='#account'||!ready)return;
    window.history.replaceState(null,'',location.pathname+location.search);
    if(art)exitStudio();
+   if(!$('create').hidden)closeAdd();
    panel();
   }
   openRequestedAccount();

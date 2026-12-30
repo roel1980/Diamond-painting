@@ -5,9 +5,9 @@ const paths={
  settings:'M9.6 3.4a1.2 1.2 0 0 1 1.2-1.1h2.4a1.2 1.2 0 0 1 1.2 1.1l.3 1.3 2 1.2 1.3-.5a1.2 1.2 0 0 1 1.6.5l1.2 2.2a1.2 1.2 0 0 1-.3 1.6l-1.1.9v2.8l1.1.9a1.2 1.2 0 0 1 .3 1.6l-1.2 2.2a1.2 1.2 0 0 1-1.6.5l-1.3-.5-2 1.2-.3 1.3a1.2 1.2 0 0 1-1.2 1.1h-2.4a1.2 1.2 0 0 1-1.2-1.1l-.3-1.3-2-1.2-1.3.5a1.2 1.2 0 0 1-1.6-.5l-1.2-2.2a1.2 1.2 0 0 1 .3-1.6l1.1-.9v-2.8l-1.1-.9a1.2 1.2 0 0 1-.3-1.6l1.2-2.2A1.2 1.2 0 0 1 6 5.4l1.3.5 2-1.2zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
  full:'M3 9V4a1 1 0 0 1 1-1h5M15 3h5a1 1 0 0 1 1 1v5M21 15v5a1 1 0 0 1-1 1h-5M9 21H4a1 1 0 0 1-1-1v-5',
  plus:'M12 4v16M4 12h16',minus:'M4 12h16',more:'M5 12h.01M12 12h.01M19 12h.01',close:'M6 6l12 12M6 18 18 6',
- undo:'M3 10h11a6 6 0 0 1 0 12h-2M9 4l-6 6 6 6',
+ copy:'M9 9h12v12H9zM15 5V3H3v12h2',
+ folder:'M3 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18',
  left:'M14 5l-7 7 7 7',
- eye:'M2 12Q12-4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
  target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5M12 18v5M1 12h5M18 12h5M12 11v2M11 12h2',
  fit:'M3 9V3h6M15 3h6v6M21 15v6h-6M3 15v6h6M8 8h8v8H8z'
 };
@@ -16,13 +16,15 @@ function icon(key){
 }
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);el.title=el.ariaLabel||''});
 decoration($('jewels').querySelector('canvas'));
-const names=['Bloesem bij Fuji','Toffee in de bloemen','Dansende koi','Langs de kust','Het maanbos','Citroenen van Amalfi'];
+const originalNames=['Bloesem bij Fuji','Toffee in de bloemen','Dansende koi','Langs de kust','Het maanbos','Citroenen van Amalfi'];
+const names=['Blossoms at Mount Fuji','Toffee in Bloom','Dancing Koi','Along the Coast','Moonlit Forest','Amalfi Lemons'];
+const artTitle=p=>p.demo!==undefined&&p.name===originalNames[p.demo]?names[p.demo]:p.name;
 const gallery=new Image();gallery.src='gallery.webp';
 const defaults=names.map((name,j)=>({id:'demo'+j,demo:j,name,updated:0}));
 const items=new Map();
 let db,filter=0,busy=false,timer;
 const modal=$('modal'),content=$('content');
-const prefs={finger:false,mark:true,sparkle:!matchMedia('(prefers-reduced-motion: reduce)').matches};
+const prefs={leftHanded:false,finger:false,mark:true,sparkle:!matchMedia('(prefers-reduced-motion: reduce)').matches};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('lumina-settings')))}catch{}
 function notice(msg,ms=2500){
  clearTimeout(timer);$('toast').textContent=msg;$('toast').hidden=false;
@@ -39,23 +41,24 @@ modal.onclick=e=>{if(e.target===modal){
  const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 }};
 function help(){
- show('Zo werkt Lumina','<p><strong>Kies een kunstwerk</strong><br>Tik op een afbeelding of voeg je eigen foto toe. De app maakt een patroon van circa 15.000 rondjes.</p><p><strong>Leg één diamantje</strong><br>Kies rechts een kleur. Het getal onder het teken geeft aan hoeveel je er nog moet leggen. Tik met je Apple Pencil op een gemarkeerd rondje met hetzelfde teken. De steen klikt op zijn plek.</p><p><strong>Vind je volgende rondje</strong><br>Het vizier rechtsonder zoekt de dichtstbijzijnde vrije plek voor je kleur. Met één vinger verschuif je het werk. Gebruik twee vingers om te zoomen en te draaien.</p><p><strong>Bekijk het resultaat</strong><br>Tik op het oog voor een glinsterend voorbeeld. De knop tussen min en plus zet je werk recht en past het in beeld.</p><p><strong>Op je iPad</strong><br>Open de site in Safari, tik op Deel en kies Zet op beginscherm. Open Lumina via het icoon. Gebruik Mijn account in je overzicht om je werk aan je account te koppelen. Maak via de drie puntjes een reservekopie voordat je de app of websitegegevens verwijdert.</p>');
+ show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Open a picture or tap Add artwork to load a Lumina file or turn a photo into a pattern.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
 }
 function settings(){
- show('Instellingen','');
- for(const [key,text] of [['sparkle','Glinstering bij beweging'],['mark','Gekozen kleur markeren'],['finger','Ook met je vinger leggen']]){
-  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs[key];label.textContent=text;
-  input.onchange=()=>{prefs[key]=input.checked;try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
+ show('Settings','');
+ for(const [key,text] of [['leftHanded','Left-handed mode'],['sparkle','Sparkle while moving'],['mark','Highlight selected color'],['finger','Place diamonds with a finger']]){
+  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs[key];input.setAttribute("role","switch");label.textContent=text;
+  input.onchange=()=>{prefs[key]=input.checked;root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
   label.append(input);content.append(label);
  }
- content.insertAdjacentHTML('beforeend','<p>Iedere tik legt maximaal één steentje. Met de vingeroptie uit kun je je hand op het scherm laten rusten.</p>');
- if(art)action('Mijn account',()=>{exitStudio();profiles.panel()});
- else{action('Mijn account',profiles.panel);action('Reservekopie openen',()=>restore())}
- if(canExpand)action(expanded()?'Volledig scherm verlaten':'Volledig scherm',()=>{modal.close();$('full').onclick()});
- action('Hoe werkt Lumina?',help);
+ content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors on the right. Turn it off to keep them on the left.</p>');
+ if(art)action('My account',()=>{exitStudio();profiles.panel()});
+ else{action('My account',profiles.panel);action('Open backup',()=>restore())}
+ if(canExpand)action(expanded()?'Exit full screen':'Full screen',()=>{modal.close();$('full').onclick()});
+ action('How to use Lumina',help);
 }
 $('settings').onclick=$('options').onclick=settings;$('help').onclick=help;
 const root=document.documentElement;
+root.classList.toggle("leftHanded",prefs.leftHanded);
 const installed=!!navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const canExpand=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 const expanded=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -94,10 +97,10 @@ $('full').onclick=async()=>{
    await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
   }else await expand();
  }catch{
-  show('Volledig scherm',installed?'<p>iPadOS heeft volledig scherm niet toegestaan. Je kunt gewoon verder schilderen.</p>':'<p>Open Lumina in Safari, tik op <strong>Deel</strong> en kies <strong>Zet op beginscherm</strong>. Open de webapp daarna met het Lumina-icoon.</p>');
+  show('Full screen',installed?'<p>Full screen is unavailable. You can keep painting.</p>':'<p>Open Lumina in Safari, tap <strong>Share</strong> and choose <strong>Add to Home Screen</strong>. Then tap the Lumina icon.</p>');
  }
 };
-function storageWarning(){notice('Opslaan lukt niet. Bewaar via de drie puntjes een reservekopie van je werk.',0);renderGallery()}
+function storageWarning(){notice('Could not save your work. Use the three dots in the gallery to save a backup.',0);renderGallery()}
 function saveArt(p,update=true,changed=update){
  if(update)p.updated=Date.now();
  profiles.save(p,changed);
@@ -135,16 +138,16 @@ function renderGallery(){
    cover.style.background='center / cover no-repeat url('+p.thumb+')';
   }
   coverShine(cover,p.id);
-  card.querySelector('b').textContent=p.name;
+  card.querySelector('b').textContent=artTitle(p);
   card.querySelector('.track i').style.width=count*100/n+'%';
   card.querySelector('.progress>span:last-child').textContent=percent(count,n);
   card.querySelector('.open').onclick=()=>start(p);
-  card.querySelector('.more').setAttribute('aria-label','Opties voor '+p.name);
+  card.querySelector('.more').setAttribute('aria-label','Options for '+artTitle(p));
   card.querySelector('.more').onclick=()=>manage(p);
   grid.append(card);
  }
  $('empty').hidden=grid.querySelector('.card')!==null||!filter;
- $('empty').textContent=filter===1?'Je hebt nog geen kunstwerken in bewerking.':'Je hebt nog geen kunstwerken voltooid.';
+ $('empty').textContent=filter===1?'No artwork in progress yet.':'No completed artwork yet.';
 }
 async function start(p){
  if(busy)return;busy=true;
@@ -158,30 +161,98 @@ async function start(p){
    Object.assign(p,toPattern(c));saveArt(p,false,true);
   }
   openStudio(p);
- }catch(e){console.error(e);notice('Het kunstwerk kon niet worden geopend. Probeer het opnieuw.')}finally{busy=false}
+ }catch(e){console.error(e);notice('Could not open this artwork. Please try again.')}finally{busy=false}
 }
 function nameField(p){
- const input=document.createElement('input');input.type='text';input.maxLength=70;input.value=p.name;input.setAttribute('aria-label','Naam van het kunstwerk');content.append(input);return input;
+ const input=document.createElement('input');input.type='text';input.maxLength=70;input.value=artTitle(p);input.setAttribute('aria-label','Artwork title');content.append(input);return input;
 }
 function manage(p){
- show('Kunstwerk bewerken','');
+ show('Edit artwork','');
  const field=nameField(p);
- action('Naam opslaan',()=>{p.name=field.value.trim()||p.name;saveArt(p,false,true);modal.close();renderGallery()},'primary');
- if(p.cells)action('Reservekopie bewaren',()=>backup(p));
- if(p.done?.some(Boolean))action('Opnieuw beginnen',()=>{
-  show('Opnieuw beginnen?','<p>Alle gelegde diamantjes op dit kunstwerk worden weggehaald.</p>');
-  action('Annuleren',()=>modal.close());action('Alle steentjes weghalen',()=>{p.done.fill(0);p.undo=[];p.selected=0;p.camera=null;saveArt(p);modal.close();renderGallery()},'danger');
+ action('Save title',()=>{p.name=field.value.trim()||p.name;saveArt(p,false,true);modal.close();renderGallery()},'primary');
+ if(p.cells)action('Save backup',()=>backup(p));
+ if(p.done?.some(Boolean))action('Start over',()=>{
+  show('Start over?','<p>This removes all the diamonds you have placed on this artwork.</p>');
+  action('Cancel',()=>modal.close());action('Remove all diamonds',()=>{p.done.fill(0);p.undo=[];p.selected=0;p.camera=null;saveArt(p);modal.close();renderGallery()},'danger');
  },'danger');
- if(p.demo===undefined)action('Kunstwerk verwijderen',()=>{
-  show('Kunstwerk verwijderen?',profiles.uid()?'<p>Je verwijdert het patroon en de voortgang uit je account en van je gekoppelde apparaten.</p>':'<p>Je verwijdert het patroon en de voortgang van dit kunstwerk van dit apparaat.</p>');
-  action('Annuleren',()=>modal.close());action('Verwijderen',()=>{
+ if(p.demo===undefined)action('Delete artwork',()=>{
+  show('Delete artwork?',profiles.uid()?'<p>This deletes the pattern and your progress from your account and all synced devices.</p>':'<p>This deletes the pattern and your progress from this device.</p>');
+  action('Cancel',()=>modal.close());action('Delete',()=>{
    modal.close();
    profiles.remove(p)
   },'danger');
  },'danger');
 }
 function newID(){return 'photo-'+Date.now()+'-'+Math.random().toString(36).slice(2)}
-$('add').onclick=()=>{$('photo').click()};
+const sampleColors=$('sampleColors').getContext('2d');
+[[248,165,47],[249,94,125],[174,80,233],[104,80,238],[52,153,242],[26,189,173]].forEach((color,i)=>gem(sampleColors,31+59*i,36,28,color,i*.27));
+const stones=$('stones');
+let copiedTimer;
+function diamondCount(){
+ const value=stones.valueAsNumber;
+ return Number.isFinite(value)?clamp(Math.round(value),Number(stones.min),MAX_CELLS):15000;
+}
+function updatePrompt(){
+ const target=diamondCount();
+ clearTimeout(copiedTimer);
+ $('copyLabel').textContent='Copy prompt';
+ $('promptText').value=`Turn the attached photo into a Lumina diamond painting with about ${target} diamonds and exactly 45 colors. Use code to create a downloadable artwork.lumina.json file. Give me the download link.
+
+Respect the photo’s orientation, aspect ratio and full composition. Choose positive integer grid dimensions w and h so w × h is as close to ${target} as possible, never over 50000, with each side at most 4096. Sample the image at that size, preserve important details and use perceptual color quantization. Avoid scattered dots in smooth areas.
+
+Save one UTF-8 JSON object with exactly these fields and types:
+"version": 1
+"name": a short artwork title in English (up to 70 characters)
+"w": grid width in diamonds
+"h": grid height in diamonds
+"palette": an array of 45 distinct [red, green, blue] arrays with integer channels from 0 to 255, sorted by usage, most frequent first
+"cells": one flat array of w × h integer palette indices from 0 to 44, left to right, row by row from the top left. Match the sorted palette.
+"undo": []
+"selected": 0
+
+Reopen the file with a JSON parser. Verify every field, the exact cell count, all color indices and the reconstructed pattern against the photo before sharing the file. Include every cell. No comments, placeholders, ellipses or Markdown inside the file.`;
+ $('promptText').scrollTop=0;
+ for(const b of document.querySelectorAll('[data-step]'))b.disabled=Number(b.dataset.step)<0?target<=Number(stones.min):target>=MAX_CELLS;
+}
+stones.oninput=updatePrompt;
+stones.onchange=()=>{stones.value=diamondCount();updatePrompt()};
+for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>{
+ stones.value=diamondCount()+Number(b.dataset.step);stones.onchange();
+};
+$('copyPrompt').onclick=async()=>{
+ const field=$('promptText');
+ try{await navigator.clipboard.writeText(field.value)}
+ catch{
+  field.focus();field.select();field.setSelectionRange(0,field.value.length);
+  let copied=false;
+  try{copied=document.execCommand('copy')}catch{}
+  if(!copied){notice('Select the prompt and tap Copy.');return}
+  field.blur();
+ }
+ $('copyLabel').textContent='Copied ✓';
+ clearTimeout(copiedTimer);copiedTimer=setTimeout(()=>$('copyLabel').textContent='Copy prompt',2200);
+};
+function closeAdd(){
+ $('create').hidden=true;$('home').hidden=false;
+ $('add').focus({preventScroll:true});
+}
+$('add').onclick=()=>{
+ $('home').hidden=true;$('create').hidden=false;$('create').scrollTop=0;
+ $('fileError').hidden=true;updatePrompt();$('createTitle').focus({preventScroll:true});
+};
+$('cancelAdd').onclick=closeAdd;
+$('fromPhoto').onclick=()=>{$('fileError').hidden=true;$('photo').click()};
+$('chooseImage').onclick=()=>{$('fileError').hidden=true;$('patternFile').click()};
+$('patternFile').onchange=e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(file)importPattern(file);
+};
+function addPattern(p){
+ saveArt(p);
+ if(modal.open)modal.close();
+ if(!$('create').hidden)closeAdd();
+ changeFilter(0);start(p);
+}
 $('photo').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;e.target.value='';
  const url=URL.createObjectURL(file),img=new Image();img.src=url;
@@ -191,43 +262,42 @@ $('photo').onchange=async e=>{
   const source=sample(img,Math.max(1,Math.round(img.width*factor)),Math.max(1,Math.round(img.height*factor)));
   const scale=Math.min(1,640/Math.max(source.width,source.height));
   const thumb=sample(source,Math.max(1,Math.round(source.width*scale)),Math.max(1,Math.round(source.height*scale))).toDataURL('image/jpeg',.91);
-  show('Nieuw kunstwerk','<img class="image" alt="Voorbeeld van het patroon"><p id="spec"></p>');
+  show('New artwork','<img class="image" alt="Pattern preview"><p id="spec"></p>');
   const field=nameField({name:file.name.replace(/\.[^.]+$/,'').slice(0,70)});
-  content.insertAdjacentHTML('beforeend','<label for="amount">Aantal kleuren <span id="amountText">36</span></label><input id="amount" type="range" min="25" max="45" value="36" style="width:100%;accent-color:#7445eb">');
-  let pattern;
-  function refresh(){
-   pattern=toPattern(source,Number($('amount').value));content.querySelector('img').src=patternPreview(pattern);
-   $('spec').textContent=pattern.w+' × '+pattern.h+'  ·  '+fmt(pattern.cells.length)+' steentjes  ·  '+pattern.palette.length+' kleuren';
-  }
-  $('amount').oninput=()=>$('amountText').textContent=$('amount').value;
-  $('amount').onchange=refresh;refresh();
-  action('Beginnen',()=>{
-   const p={...pattern,name:field.value.trim()||'Mijn kunstwerk',thumb,id:newID()};
-   saveArt(p);modal.close();changeFilter(0);start(p);
+  const pattern=toPattern(source,diamondCount());
+  content.querySelector('img').src=patternPreview(pattern);
+  $('spec').textContent=pattern.w+' × '+pattern.h+'  ·  '+fmt(pattern.cells.length)+' diamonds  ·  '+pattern.palette.length+' colors';
+  action('Start painting',()=>{
+   const p={...pattern,name:field.value.trim()||'My artwork',thumb,id:newID()};
+   addPattern(p);
   },'primary');
- }catch(e){console.error(e);notice('Deze foto kon niet worden gelezen. Kies een andere afbeelding.')}finally{URL.revokeObjectURL(url)}
+ }catch(e){console.error(e);notice('Could not open this photo. Choose another image.')}finally{URL.revokeObjectURL(url)}
 };
 function backup(p){
  const data=JSON.stringify({version:1,name:p.name,w:p.w,h:p.h,palette:p.palette,cells:Array.from(p.cells),undo:p.undo,selected:p.selected});
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download=p.name+'.lumina.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
+async function importPattern(file){
+ try{
+  if(file.size>2e6)throw Error();
+  const {version,name,w,h,palette,cells,undo,selected}=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+  const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<max;
+  if(version!==1||!validGrid(w,h,palette)||typeof name!=='string'||
+   !valid(selected,palette.length)||!Array.isArray(cells)||cells.length!==w*h||!cells.every(i=>valid(i,palette.length))||
+   !Array.isArray(undo)||undo.length>cells.length||new Set(undo).size!==undo.length||!undo.every(i=>valid(i,w*h)))throw Error();
+  const p={id:newID(),name:name.trim().slice(0,70)||'My artwork',w,h,selected,palette,undo,cells:new Uint8Array(cells),done:new Uint8Array(w*h)};
+  undo.forEach(i=>p.done[i]=1);p.thumb=patternPreview(p);
+  addPattern(p);
+ }catch{
+  const msg='Choose a Lumina pattern or backup ending in .lumina.json. If an AI made this file, ask it to check the file against the prompt and try again.';
+  if($('create').hidden)show('Could not open file','<p>'+msg+'</p>');
+  else{$('fileError').textContent=msg;$('fileError').hidden=false;$('fileError').scrollIntoView({block:'nearest'})}
+ }
+}
 function restore(){
  const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
- input.onchange=async()=>{
-  const file=input.files[0];if(!file)return;
-  try{
-   if(file.size>2e6)throw Error();
-   const {version,name,w,h,palette,cells,undo,selected}=JSON.parse(await file.text());
-   const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<max;
-   if(version!==1||!valid(w,16000)||!valid(h,16000)||!w||!h||w*h>16000||typeof name!=='string'||
-    !Array.isArray(palette)||!palette.length||palette.length>45||!palette.every(c=>Array.isArray(c)&&c.length===3&&c.every(t=>valid(t,256)))||
-    !valid(selected,palette.length)||!Array.isArray(cells)||cells.length!==w*h||!cells.every(i=>valid(i,palette.length))||
-    !Array.isArray(undo)||new Set(undo).size!==undo.length||!undo.every(i=>valid(i,w*h)))throw Error();
-   const p={id:newID(),name:name.slice(0,70),w,h,selected,palette,undo,cells:new Uint8Array(cells),done:new Uint8Array(w*h)};
-   undo.forEach(i=>p.done[i]=1);p.thumb=patternPreview(p);saveArt(p);modal.close();changeFilter(0);start(p);
-  }catch{show('Ongeldige reservekopie','<p>Kies een bestand dat eindigt op .lumina.json.</p>')}
- };
+ input.onchange=()=>{if(input.files[0])importPattern(input.files[0])};
  input.click();
 }
 profiles.init().catch(storageWarning);

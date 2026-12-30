@@ -10,7 +10,7 @@ function makeRenderer(){
  precision highp int;
  uniform vec4 camera;
  uniform vec2 screenSize, dims;
- uniform float motion, selected, texH, previewing, lit, density;
+ uniform float motion, selected, texH, density;
  uniform highp sampler2D grid, sprites;
  vec2 project(vec2 p){
   float a=camera.w;
@@ -30,7 +30,7 @@ function makeRenderer(){
   }
   gl.linkProgram(prog);
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
-  const names=['camera','screenSize','dims','motion','selected','texH','previewing','lit','density','grid','sprites'];
+  const names=['camera','screenSize','dims','motion','selected','texH','density','grid','sprites'];
   return {prog,u:Object.fromEntries(names.map(k=>[k,gl.getUniformLocation(prog,k)]))};
  }
  const sheet=program(`
@@ -45,7 +45,7 @@ function makeRenderer(){
    vec2 cell=floor(coords);
    vec4 state=texelFetch(grid,ivec2(cell),0);
    float idx=round(state.r*255.);
-   bool done=state.g>.5||previewing>.5;
+   bool done=state.g>.5;
    float t=phaseAt(cell,state.b)*16.;
    float tile=done?3.+floor(t):(idx==selected?2.:(camera.z<13.?0.:1.));
    vec2 offset=clamp(fract(coords),.012,.988);
@@ -67,7 +67,7 @@ function makeRenderer(){
    ivec2 ij=ivec2(gl_VertexID%width,gl_VertexID/width);
    vec4 state=texelFetch(grid,ij,0);
    float t=phaseAt(vec2(ij),state.b);
-   if((state.g<.5&&previewing<.5)||t>.05||state.b>.55){
+   if(state.g<.5||t>.05||state.b>.55){
     gl_Position=vec4(-3.,-3.,0.,1.);gl_PointSize=1.;intensity=0.;return;
    }
    intensity=pow(max(0.,sin(t*62.83185)),3.);
@@ -103,7 +103,7 @@ function makeRenderer(){
   bytes[i*4+1]=art.done[i]*255;gl.activeTexture(gl.TEXTURE0);
   gl.texSubImage2D(gl.TEXTURE_2D,0,i%art.w,Math.floor(i/art.w),1,1,gl.RGBA,gl.UNSIGNED_BYTE,bytes.subarray(i*4,i*4+4));
  }
- function paint(){
+ function paint(glint){
   if(!bytes||gl.isContextLost())return false;
   const {w,h}=art,{W,H,x,y,a,s,d}=view;
   if(surface.width!==board.width||surface.height!==board.height){
@@ -117,10 +117,10 @@ function makeRenderer(){
    gl.uniform4f(u.camera,x,y,s,a);gl.uniform2f(u.screenSize,W,H);gl.uniform2f(u.dims,w,h);
    gl.uniform1f(u.density,d);gl.uniform1f(u.texH,art.palette.length);
    gl.uniform1f(u.motion,prefs.sparkle?x*.004+y*.002+Math.log(s)*1.44+a*1.1:0);
-   gl.uniform1f(u.selected,prefs.mark?art.selected:-1);gl.uniform1f(u.previewing,preview?1:0);
+   gl.uniform1f(u.selected,prefs.mark?art.selected:-1);
   }
   gl.disable(gl.BLEND);bind(sheet);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  if(prefs.sparkle&&(placed||preview)){
+  if(glint&&placed){
    gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
    bind(stars);gl.drawArrays(gl.POINTS,0,w*h);
   }
