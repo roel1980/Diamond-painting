@@ -92,7 +92,7 @@ function makeRenderer(){
  let bytes=null;
  function load(){
   const {w,h,cells,done}=art;
-  if(Math.max(w,h)>gl.getParameter(gl.MAX_TEXTURE_SIZE)){bytes=null;return}
+  if(Math.max(w,h,atlas.width,atlas.height)>gl.getParameter(gl.MAX_TEXTURE_SIZE)){bytes=null;return}
   bytes=new Uint8Array(cells.length*4);
   cells.forEach((v,i)=>{bytes.set([v,done[i]*255,Math.floor(seeds[i]*256),255],4*i)});
   gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,bytes);

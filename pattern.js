@@ -8,9 +8,9 @@ function sample(image,w,h){
  ctx.fillStyle='white';ctx.fillRect(0,0,w,h);
  ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,w,h);return c;
 }
-const MAX_CELLS=50000, COLOR_LIMIT=45;
+const MAX_CELLS=50000, COLOR_LIMIT=64;
 function dimensions(ratio,target=15000){
- const w=Math.min(4096,Math.max(1,Math.round(Math.sqrt(target*ratio))));
+ const w=Math.min(target,4096,Math.max(1,Math.round(Math.sqrt(target*ratio))));
  const h=Math.min(4096,Math.floor(MAX_CELLS/w),Math.max(1,Math.round(target/w)));
  return {w,h};
 }
@@ -30,8 +30,10 @@ function perceptual(r,g,b){
 function dist(a,b){
  return (a[0]-b[0])**2+1.5*((a[1]-b[1])**2+(a[2]-b[2])**2);
 }
-function toPattern(image,target=15000){
- const k=COLOR_LIMIT;
+function toPattern(image,target=15000,colorCount=COLOR_LIMIT){
+ // Zero uses the available resolution and keeps only naturally occurring shades.
+ if(!target)target=Math.min(MAX_CELLS,image.width*image.height);
+ const k=Math.min(colorCount||COLOR_LIMIT,COLOR_LIMIT);
  const {w,h}=dimensions(image.width/image.height,target);
  const data=sample(image,w,h).getContext('2d').getImageData(0,0,w,h).data;
  const n=w*h,pts=[],nearest=new Float64Array(n).fill(Infinity),centers=[],cells=new Uint8Array(n);
@@ -69,13 +71,13 @@ function toPattern(image,target=15000){
    remap[i]=idx;
   });
  const grid=cells.map(i=>remap[i]);
- // Very flat source images may have fewer than 45 distinct RGB values.
+ // With an explicit count, even a flat photo can use the requested palette.
  // Subdivide broad areas into adjacent shades, keeping each symbol usable.
- if(palette.length<COLOR_LIMIT){
+ if(colorCount&&palette.length<k){
   const used=new Set(palette.map(c=>c.join()));
   const groups=palette.map(()=>[]);
   grid.forEach((v,i)=>groups[v].push(i));
-  while(palette.length<COLOR_LIMIT){
+  while(palette.length<k){
    const largest=groups.reduce((a,b)=>a.length>=b.length?a:b);
    if(largest.length<2)break;
    const source=palette[grid[largest[0]]];

@@ -6,10 +6,11 @@ In Safari on iPad, use **Share → Add to Home Screen**. Launch the app from tha
 
 ## Add artwork
 
-- If you already have a pattern, select **Add artwork → Choose image** and choose the .lumina.json file in Files. Lumina opens it as a new artwork, keeping its colors, grid and any saved progress.
-- For a new pattern, choose a target of 100 to 50,000 diamonds. The default is 15,000 and the palette setting is fixed at 45 colors. The actual grid size depends on the aspect ratio.
-- Tap **Copy full prompt**, attach your photo in an AI chat that can create files, paste the prompt and send it. The prompt includes a sample JSON object and all file requirements. You can read it with **Show full prompt**. Download the resulting file to Files, return to Lumina and tap **Choose image**.
-- **Use a photo without AI** creates a pattern locally using Oklab color clustering. For images with very few colors, Lumina uses closely related shades to reach 45. Lumina also accepts older patterns with smaller palettes.
+1. Set **Diamond count** from 0 to 50,000 (default 15,000). The grid follows the photo’s aspect ratio, so the final total can differ slightly. Zero uses the available image resolution up to the limit.
+2. Set **Number of colors** from 0 to 64 (default 64). Zero lets Lumina use up to 64 colors without adding shades to simple images. A specific count uses nearby shades if necessary, with at most one color per cell.
+3. Tap **Choose image** and use Photo Library, Camera or Files on iPad. Lumina creates the pattern on your device. Check the preview and title, then tap **Start painting**.
+
+Use **Settings → Open backup** for an existing .lumina.json file. Its grid, palette and progress are preserved.
 
 ## Paint
 

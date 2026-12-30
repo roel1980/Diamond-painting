@@ -1,5 +1,5 @@
 'use strict';
-const marks=Array.from('ABCDEFGHJKLMNPQRSTUVWXYZ123456789★♥◆▲✚●☀♦≡✿♫☾').map(s=>/[☀♥♦]/.test(s)?s+'\uFE0E':s);
+const marks=Array.from('ABCDEFGHJKLMNPQRSTUVWXYZ123456789★♥◆▲✚●☀♦≡✿♫☾■☂♣♠∞ΩΣπ@#%&?÷£§ΨЖ€').map(s=>/[☀♥♦☂♣♠]/.test(s)?s+'\uFE0E':s);
 const tau=Math.PI*2;
 function mix(rgb,amt){
  return 'rgb('+rgb.map(v=>Math.round(amt<0?v*(1+amt):v+(255-v)*amt)).join(',')+')';
@@ -69,7 +69,7 @@ function spriteSheet(palette){
    g.lineWidth=j===2?6:2.4;g.strokeStyle=j===2?'#231342':'#c3c3c3';g.stroke();
    if(j===2){g.beginPath();g.arc(x,y,30,0,tau);g.strokeStyle='#9955ff';g.lineWidth=4;g.stroke()}
    if(j){
-    g.textAlign='center';g.textBaseline='middle';g.font='bold 38px Arial,sans-serif';
+    g.textAlign='center';g.textBaseline='middle';g.font='bold 38px Arial,"Apple Symbols","DejaVu Sans",sans-serif';
     g.fillStyle=j===2?'#2d1352':'#595959';g.fillText(marks[row],x,y+2,49);
    }
   }
