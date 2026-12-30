@@ -63,8 +63,9 @@ function draw(now){
  scheduled=false;if(!art)return;
  const {W,H,d,x,y,s,a}=view,{w,h,palette,cells,selected,done}=art;
  const pose=[x,y,s,a];
- if(lastPose&&pose.some((v,i)=>v!==lastPose[i])&&prefs.sparkle&&placed){
-  lastMovement=now;
+ if(lastPose&&pose.some((v,i)=>v!==lastPose[i])){
+  for(const cluster of bursts.children)positionBurst(cluster);
+  if(prefs.sparkle&&placed)lastMovement=now;
  }
  lastPose=pose;
  const glint=prefs.sparkle&&placed?glintOpacity(now):0;
@@ -89,7 +90,7 @@ function draw(now){
  for(let row=top;row<bottom;row++){
   for(let col=left;col<right;col++){
    const i=row*w+col,v=cells[i],filled=done[i];
-   let tile=v===selected&&prefs.mark?2:normal,size=1;
+   let tile=v===selected&&prefs.mark?2:normal;
    if(filled){
     ctx.fillStyle=baseColors[v];ctx.fillRect(col,row,1,1);
     const t=seeds[i]+moving*(.8+seeds[i]*.5)+.07*Math.sin(col*.12+row*.16);
@@ -99,9 +100,8 @@ function draw(now){
      const glow=Math.sin(phase*Math.PI/.055)**3;
      if(glow>.1)glints.push([col+.29,row+.26,glow]);
     }
-    if(flash&&flash.i===i)size=1+.22*Math.sin(Math.PI*animation);
-   }
-   ctx.drawImage(atlas,tile*80,v*80,80,80,col+(1-size)/2,row+(1-size)/2,size,size);
+    }
+   ctx.drawImage(atlas,tile*80,v*80,80,80,col,row,1,1);
   }
  }
  for(const [gx,gy,intensity] of glints){
@@ -113,9 +113,7 @@ function draw(now){
  if(flash){
   const cx=flash.i%w+.5,cy=Math.floor(flash.i/w)+.5;
   ctx.globalAlpha=1-animation;
-  if(flash.find){
-   ctx.beginPath();ctx.arc(cx,cy,.55+animation,0,tau);ctx.strokeStyle='#7b3af1';ctx.lineWidth=.11;ctx.stroke();
-  }
+  ctx.beginPath();ctx.arc(cx,cy,.55+animation,0,tau);ctx.strokeStyle='#7b3af1';ctx.lineWidth=.11;ctx.stroke();
   if(animation<1)redraw();else flash=null;
  }
  ctx.restore();
@@ -151,7 +149,44 @@ function locate(){
  });
  if(target<0)return;
  anchor({x:target%art.w+.5,y:Math.floor(target/art.w)+.5},view.W/2,view.H/2,Math.max(36,view.s),view.a);
- flash={i:target,start:performance.now(),find:true};
+ flash={i:target,start:performance.now()};
+}
+// Cache one small sprite. Only its opacity and position animate, independently
+// of the canvas and WebGL renderers. Only the newest six taps need a burst.
+const bursts=$('bursts');
+function setupTwinkle(){
+ const c=canvas(80,80),g=c.getContext('2d');
+ g.shadowColor='#ffce61';g.shadowBlur=8;
+ star(g,40,40,32,'#fff6d8');star(g,40,40,25);
+ bursts.style.setProperty('--twinkle','url('+c.toDataURL()+')');
+}
+setupTwinkle();
+function positionBurst(cluster){
+ const {x,y,s,a}=view,dx=cluster.u*s,dy=cluster.v*s;
+ const px=x+dx*Math.cos(a)-dy*Math.sin(a),py=y+dx*Math.sin(a)+dy*Math.cos(a);
+ cluster.style.transform='translate('+px+'px,'+py+'px)';
+}
+function placementBurst(col,row,index){
+ if(!prefs.placementSparkle)return;
+ const {s}=view,cluster=document.createElement('div');
+ cluster.className='burst';
+ cluster.u=col+.5-art.w/2;cluster.v=row+.5-art.h/2;
+ positionBurst(cluster);
+ const size=clamp(s*.8,13,35);
+ for(let j=0;j<5;j++){
+  const ray=document.createElement('i'),angle=tau*(j/5+seeds[index]);
+  const r=clamp(s*.95,14,64)*(j%2?.82:1.12);
+  const x=r*Math.cos(angle),y=r*Math.sin(angle);
+  ray.style.setProperty('--size',(size*(j%2?.7:1))+'px');
+  ray.style.setProperty('--midX',x*.47+'px');
+  ray.style.setProperty('--midY',y*.47+'px');
+  ray.style.setProperty('--dx',x+'px');
+  ray.style.setProperty('--dy',y+'px');
+  cluster.append(ray);
+ }
+ cluster.onanimationend=()=>cluster.remove();
+ if(bursts.childElementCount>=6)bursts.firstElementChild.remove();
+ bursts.append(cluster);
 }
 function place(x,y){
  if(!art||!remaining[art.selected])return;
@@ -165,7 +200,8 @@ function place(x,y){
   return;
  }
  done[i]=1;gpu?.change(i);art.undo.push(i);placed++;remaining[selected]--;
- flash=gpu?null:{i,start:performance.now()};
+ flash=null;
+ placementBurst(col,row,i);
  if(!remaining[selected]){
   if(placed===cells.length){notice('Complete! All '+fmt(placed)+' diamonds are in place.');fit()}
   else notice('Color '+marks[selected]+' complete. Choose another color.')
@@ -173,6 +209,7 @@ function place(x,y){
  updateScores(selected);redraw();saveArt(art);
 }
 function setStudioMode(value){
+ bursts.replaceChildren();
  document.documentElement.classList.toggle('painting',value);
  document.querySelector('meta[name=theme-color]').content=value?'#eceaf4':'#faf9fe';
 }

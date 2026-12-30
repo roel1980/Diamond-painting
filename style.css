@@ -173,8 +173,11 @@ html:not(.leftHanded).painting{background:linear-gradient(to left,var(--paper) v
 .stepper svg{width:19px}
 .stepper input{flex:1;min-width:0;width:100%;text-align:center;appearance:textfield;border:0;background:none;font-size:19px;font-weight:bold;user-select:text;-webkit-user-select:text}
 .stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{appearance:none}
-.promptBox{display:flex;align-items:flex-start;gap:12px;margin-top:14px;border:1px solid #e3dcf9;border-radius:16px;padding:12px 12px 12px 16px;background:#f8f6ff}
-#promptText{order:-1;resize:none;flex:1;min-width:0;border:none;color:#514765;background:none;font:14px/1.5 DM,sans-serif;user-select:text;-webkit-user-select:text;overscroll-behavior:contain;padding:0}
+.promptBox{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:14px;border:1px solid #e3dcf9;border-radius:16px;padding:12px 12px 12px 16px;background:#f8f6ff}
+.promptInfo{display:grid;gap:4px;color:#625b76;font-size:14px;line-height:1.4}
+.promptInfo strong{font-size:15px;color:var(--ink)}
+#showPrompt{justify-self:start;min-height:32px;font-size:14px;color:#6032c4;font-weight:bold;text-decoration:underline;text-underline-offset:3px}
+#promptText{grid-column:1/-1;width:100%;height:min(38vh,330px);resize:none;min-width:0;border:0;border-top:1px solid #e3dcf9;color:#514765;background:none;font:14px/1.5 DM,sans-serif;user-select:text;-webkit-user-select:text;overscroll-behavior:contain;padding:12px 0 0}
 #copyPrompt,#chooseImage{display:flex;justify-content:center;align-items:center;gap:8px;font-size:15px;font-weight:bold;border-radius:14px;min-height:44px;padding:0 16px;white-space:nowrap;color:#6032c4;background:#ebe4ff}
 #copyPrompt svg,#chooseImage svg{width:20px;height:20px}
 .importStep{display:grid;align-items:center;gap:18px;grid-template-columns:1fr auto}
@@ -184,9 +187,19 @@ html:not(.leftHanded).painting{background:linear-gradient(to left,var(--paper) v
 @media(max-width:600px){
  .steps{gap:12px;margin-top:12px}.steps section{padding:15px}.steps h2{font-size:18px;gap:8px}
  .stepper button{width:33px}.stepper input{font-size:16px}.quantities{gap:10px}
- .promptBox{flex-direction:column}.importStep{grid-template-columns:1fr;gap:12px}
+ .promptBox{grid-template-columns:minmax(0,1fr)}.importStep{grid-template-columns:1fr;gap:12px}
  #copyPrompt,#promptText{width:100%;flex:auto}
 }
 @media(min-width:740px) and (max-height:850px){
  .steps{gap:10px;margin-top:14px}.steps section{padding:15px 20px}.quantities{margin-top:8px}
+}
+
+/* Tiny, independent layers so a tap never starts a full-board animation. */
+#bursts{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.burst,.burst i{position:absolute;left:0;top:0;pointer-events:none}
+.burst i{width:var(--size);height:var(--size);background:var(--twinkle) center / contain no-repeat;animation:twinkle 320ms ease-out both}
+@keyframes twinkle{
+ 0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+ 22%{opacity:1;transform:translate(-50%,-50%) translate(var(--midX),var(--midY)) scale(1)}
+ 100%{opacity:0;transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(.15)}
 }

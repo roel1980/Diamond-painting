@@ -24,7 +24,8 @@ const defaults=names.map((name,j)=>({id:'demo'+j,demo:j,name,updated:0}));
 const items=new Map();
 let db,filter=0,busy=false,timer;
 const modal=$('modal'),content=$('content');
-const prefs={leftHanded:false,finger:false,mark:true,sparkle:!matchMedia('(prefers-reduced-motion: reduce)').matches};
+const allowMotion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const prefs={leftHanded:false,finger:false,mark:true,sparkle:allowMotion,placementSparkle:allowMotion};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('lumina-settings')))}catch{}
 function notice(msg,ms=2500){
  clearTimeout(timer);$('toast').textContent=msg;$('toast').hidden=false;
@@ -45,9 +46,9 @@ function help(){
 }
 function settings(){
  show('Settings','');
- for(const [key,text] of [['leftHanded','Left-handed mode'],['sparkle','Sparkle while moving'],['mark','Highlight selected color'],['finger','Place diamonds with a finger']]){
+ for(const [key,text] of [['leftHanded','Left-handed mode'],['placementSparkle','Sparkle on placement'],['sparkle','Sparkle while moving'],['mark','Highlight selected color'],['finger','Place diamonds with a finger']]){
   const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs[key];input.setAttribute("role","switch");label.textContent=text;
-  input.onchange=()=>{prefs[key]=input.checked;root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
+  input.onchange=()=>{prefs[key]=input.checked;if(!prefs.placementSparkle)bursts.replaceChildren();root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
   label.append(input);content.append(label);
  }
  content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors on the right. Turn it off to keep them on the left.</p>');
@@ -188,6 +189,12 @@ const sampleColors=$('sampleColors').getContext('2d');
 [[248,165,47],[249,94,125],[174,80,233],[104,80,238],[52,153,242],[26,189,173]].forEach((color,i)=>gem(sampleColors,31+59*i,36,28,color,i*.27));
 const stones=$('stones');
 let copiedTimer;
+function showPrompt(expanded){
+ $('promptText').hidden=!expanded;
+ $('showPrompt').setAttribute('aria-expanded',expanded);
+ $('showPrompt').textContent=expanded?'Hide full prompt':'Show full prompt';
+}
+$('showPrompt').onclick=()=>showPrompt($('promptText').hidden);
 function diamondCount(){
  const value=stones.valueAsNumber;
  return Number.isFinite(value)?clamp(Math.round(value),Number(stones.min),MAX_CELLS):15000;
@@ -195,22 +202,28 @@ function diamondCount(){
 function updatePrompt(){
  const target=diamondCount();
  clearTimeout(copiedTimer);
- $('copyLabel').textContent='Copy prompt';
- $('promptText').value=`Turn the attached photo into a Lumina diamond painting with about ${target} diamonds and exactly 45 colors. Use code to create a downloadable artwork.lumina.json file. Give me the download link.
+ $('copyLabel').textContent='Copy full prompt';
+ $('promptSummary').textContent='About '+fmt(target)+' diamonds · 45 colors';
+ $('promptText').value=`Convert the attached photo into a downloadable artwork.lumina.json file for Lumina, an iPad diamond painting app. Aim for about ${target} diamonds and exactly 45 colors. One square grid cell represents one diamond. Everything needed to make the file is below.
 
-Respect the photo’s orientation, aspect ratio and full composition. Choose positive integer grid dimensions w and h so w × h is as close to ${target} as possible, never over 50000, with each side at most 4096. Sample the image at that size, preserve important details and use perceptual color quantization. Avoid scattered dots in smooth areas.
+Use code to read the actual photo and write the file. If no photo is attached, ask me for it. If you cannot process photos or provide a downloadable file, say so instead of inventing data or a link.
 
-Save one UTF-8 JSON object with exactly these fields and types:
-"version": 1
-"name": a short artwork title in English (up to 70 characters)
-"w": grid width in diamonds
-"h": grid height in diamonds
-"palette": an array of 45 distinct [red, green, blue] arrays with integer channels from 0 to 255, sorted by usage, most frequent first
-"cells": one flat array of w × h integer palette indices from 0 to 44, left to right, row by row from the top left. Match the sorted palette.
-"undo": []
-"selected": 0
+1. Apply the photo’s orientation, flatten transparency onto white and convert to sRGB. Keep the whole picture. Choose positive integer dimensions w (columns) and h (rows) that preserve the aspect ratio and give about ${target} cells. Start with w = round(sqrt(${target} * image_width / image_height)) and h = round(${target} / w). Adjust so both sides are between 1 and 4096 and 45 <= w*h <= ${MAX_CELLS}.
+2. Resample to w by h using area averaging or Lanczos. Quantize to 45 distinct RGB colors, preferably in a perceptual color space. Avoid dithering. Preserve edges and small details. For a photo with very few colors, introduce closely related shades. Sort the palette from most to least used and remap every cell to the sorted palette.
+3. Save a single UTF-8 JSON object under 2,000,000 bytes with these exact case-sensitive keys:
+- "version" is the integer 1.
+- "name" is a short English title for the photo, at most 70 characters.
+- "w" and "h" are the integer grid dimensions.
+- "palette" is an array of exactly 45 distinct RGB triples. Each triple is [red,green,blue] with three integer values from 0 to 255. No hex strings or alpha channel.
+- "cells" is one flat array of exactly w*h integers. Each integer is a zero-based index from 0 to 44 into "palette". Start at the top left, go left to right, then top to bottom. The cell at column x and row y is cells[y*w+x].
+- "undo" is [] and "selected" is 0. This starts the artwork at 0% progress.
 
-Reopen the file with a JSON parser. Verify every field, the exact cell count, all color indices and the reconstructed pattern against the photo before sharing the file. Include every cell. No comments, placeholders, ellipses or Markdown inside the file.`;
+Tiny illustration of the format only (3 columns, 2 rows, 2 colors):
+{"version":1,"name":"Example","w":3,"h":2,"palette":[[25,80,170],[255,205,80]],"cells":[0,1,0,1,0,0],"undo":[],"selected":0}
+Use the photo, requested size and all 45 colors for the actual file.
+
+4. Reopen the file with a JSON parser. Check all keys, types, lengths, limits and index values. Confirm that all 45 colors are used. Reconstruct the image from the saved cells and palette to verify the orientation and colors. Correct any errors before delivery.
+5. Give me the downloadable artwork.lumina.json file and state the actual dimensions, diamond count and color count. The file must contain the complete data without comments, Markdown, omitted cells or placeholders. Do not paste the large array into chat.`;
  $('promptText').scrollTop=0;
  for(const b of document.querySelectorAll('[data-step]'))b.disabled=Number(b.dataset.step)<0?target<=Number(stones.min):target>=MAX_CELLS;
 }
@@ -223,14 +236,14 @@ $('copyPrompt').onclick=async()=>{
  const field=$('promptText');
  try{await navigator.clipboard.writeText(field.value)}
  catch{
-  field.focus();field.select();field.setSelectionRange(0,field.value.length);
+  showPrompt(true);field.focus();field.select();field.setSelectionRange(0,field.value.length);
   let copied=false;
   try{copied=document.execCommand('copy')}catch{}
   if(!copied){notice('Select the prompt and tap Copy.');return}
   field.blur();
  }
  $('copyLabel').textContent='Copied ✓';
- clearTimeout(copiedTimer);copiedTimer=setTimeout(()=>$('copyLabel').textContent='Copy prompt',2200);
+ clearTimeout(copiedTimer);copiedTimer=setTimeout(()=>$('copyLabel').textContent='Copy full prompt',2200);
 };
 function closeAdd(){
  $('create').hidden=true;$('home').hidden=false;
@@ -238,7 +251,7 @@ function closeAdd(){
 }
 $('add').onclick=()=>{
  $('home').hidden=true;$('create').hidden=false;$('create').scrollTop=0;
- $('fileError').hidden=true;updatePrompt();$('createTitle').focus({preventScroll:true});
+ $('fileError').hidden=true;showPrompt(false);updatePrompt();$('createTitle').focus({preventScroll:true});
 };
 $('cancelAdd').onclick=closeAdd;
 $('fromPhoto').onclick=()=>{$('fileError').hidden=true;$('photo').click()};

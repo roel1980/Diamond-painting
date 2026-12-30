@@ -63,10 +63,15 @@
   </section>
   <section>
    <h2><span>2</span>Create your pattern with AI</h2>
-   <p>Tap <strong>Copy prompt</strong>. In an AI chat that can create files, attach your photo, paste the prompt and send it. Download the file you get back and save it to <strong>Files</strong> on your iPad.</p>
+   <p>Tap <strong>Copy full prompt</strong>. In an AI chat that can create files, attach your photo, paste the prompt and send it. Save the downloaded file to <strong>Files</strong> on your iPad.</p>
    <div class="promptBox">
-    <button id="copyPrompt" aria-label="Copy prompt"><span data-icon="copy"></span><span id="copyLabel" aria-live="polite">Copy prompt</span></button>
-    <textarea id="promptText" rows="4" readonly aria-label="AI prompt" spellcheck="false"></textarea>
+    <div class="promptInfo">
+     <strong id="promptSummary"></strong>
+     <span>Includes the complete Lumina file format and an example.</span>
+     <button id="showPrompt" aria-controls="promptText" aria-expanded="false">Show full prompt</button>
+    </div>
+    <button id="copyPrompt"><span data-icon="copy"></span><span id="copyLabel" aria-live="polite">Copy full prompt</span></button>
+    <textarea id="promptText" rows="12" readonly hidden aria-label="Full AI prompt" spellcheck="false"></textarea>
    </div>
   </section>
   <section class="importStep">
@@ -84,6 +89,7 @@
  <div id="desk">
   <div id="frame" hidden></div><canvas id="surface" hidden aria-hidden="true"></canvas>
   <canvas id="board" aria-label="Diamond painting"></canvas>
+  <div id="bursts" aria-hidden="true"></div>
   <div class="top tools">
    <div class="pill"><button id="back" data-icon="left" aria-label="Back to gallery"></button>
    <div id="details"><b id="artName"></b><small id="score"></small></div></div>

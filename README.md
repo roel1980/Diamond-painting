@@ -8,14 +8,14 @@ In Safari on iPad, use **Share → Add to Home Screen**. Launch the app from tha
 
 - If you already have a pattern, select **Add artwork → Choose image** and choose the .lumina.json file in Files. Lumina opens it as a new artwork, keeping its colors, grid and any saved progress.
 - For a new pattern, choose a target of 100 to 50,000 diamonds. The default is 15,000 and the palette setting is fixed at 45 colors. The actual grid size depends on the aspect ratio.
-- Tap **Copy prompt**, attach your photo in an AI chat that can create files, paste the prompt and send it. Download the resulting file to Files, return to Lumina and tap **Choose image**.
+- Tap **Copy full prompt**, attach your photo in an AI chat that can create files, paste the prompt and send it. The prompt includes a sample JSON object and all file requirements. You can read it with **Show full prompt**. Download the resulting file to Files, return to Lumina and tap **Choose image**.
 - **Use a photo without AI** creates a pattern locally using Oklab color clustering. For images with very few colors, Lumina uses closely related shades to reach 45. Lumina also accepts older patterns with smaller palettes.
 
 ## Paint
 
 Select a symbol and tap a matching circle with Apple Pencil. Each tap places one diamond. The number below a symbol shows how many are left. Completed colors get a gray check and the panel stays in place. Choose your next color manually.
 
-Drag with one finger. Pinch or rotate with two. The target finds a remaining spot. The button between minus and plus fits the artwork on screen. Under **Settings**, enable **Left-handed mode** to put the palette on the right, or leave it off for the left. You can also enable finger placement and toggle highlights and movement sparkles.
+Drag with one finger. Pinch or rotate with two. The target finds a remaining spot. The button between minus and plus fits the artwork on screen. Under **Settings**, enable **Left-handed mode** to put the palette on the right, or leave it off for the left. You can also enable finger placement and toggle highlights, placement sparkles and movement sparkles independently.
 
 ## Storage
 
