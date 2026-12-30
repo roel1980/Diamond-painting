@@ -46,7 +46,7 @@ modal.onclick=e=>{if(e.target===modal){
  const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 }};
 function help(){
- show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Hold the hand button or the space bar to drag with your Pencil. Release to stop. In regular mode, tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Hardcore mode</strong><br>Any color fits any empty spot. Tap Undo in the bottom right to remove the last diamond. A full board counts as complete, even with other colors.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
+ show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Hold the hand button or the space bar to drag with your Pencil. Release to stop. In regular mode, tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Hardcore mode</strong><br>Any color fits any empty spot. Tap Undo in place of the target to remove the last diamond. A full board counts as complete, even with other colors.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
 }
 function settings(){
  show('Settings','');
@@ -67,10 +67,10 @@ function settings(){
    if(!prefs.placementSparkle)bursts.replaceChildren();
    root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
   label.append(input);content.append(label);
-  if(key==='hardcore')content.insertAdjacentHTML('beforeend','<small class="hardInfo">Use any color on any empty spot. No counts, checks, highlights or target. Undo at the bottom right removes one diamond at a time.</small>');
+  if(key==='hardcore')content.insertAdjacentHTML('beforeend','<small class="hardInfo">Use any color on any empty spot. No counts, checks, highlights or target. Undo replaces the target and removes one diamond at a time.</small>');
  }
  refreshHints();
- content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors on the right. Turn it off to keep them on the left.</p>');
+ content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors, zoom and hand on the right and the target or Undo on the left. Turn it off to reverse the layout.</p>');
  if(art)action('My account',()=>{exitStudio();profiles.panel()});
  else{action('My account',profiles.panel);action('Open backup',()=>restore())}
  if(canExpand)action(expanded()?'Exit full screen':'Full screen',()=>{modal.close();$('full').onclick()});

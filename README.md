@@ -16,9 +16,9 @@ Use **Settings → Open backup** for an existing .lumina.json file. Its grid, pa
 
 Select a symbol and tap a matching circle with Apple Pencil. Each tap places one diamond. The number below a symbol shows how many are left. Completed colors get a gray check and the panel stays in place. Choose your next color manually.
 
-Drag with one finger. Pinch or rotate with two. The target finds a remaining spot. The button between minus and plus fits the artwork on screen. Under **Settings**, enable **Left-handed mode** to put the palette on the right, or leave it off for the left. You can also enable finger placement and toggle highlights, placement sparkles and movement sparkles independently.
+Drag with one finger. Pinch or rotate with two. The target finds a remaining spot. The button between minus and plus fits the artwork on screen. Under **Settings**, enable **Left-handed mode** to put the palette, zoom and hand on the right and the target on the left. Turn it off to mirror the bottom controls and palette. You can also enable finger placement and toggle highlights, placement sparkles and movement sparkles independently.
 
-**Hardcore mode** is off by default. All colors remain available. Place a diamond on any empty symbol. Counts, checkmarks, highlighting and the target are hidden. The bottom-right **Undo** button removes one placement at a time, including after reopening the painting. A full board unlocks Replay regardless of the colors used. Switching modes retains your work and restores your previous highlight preference.
+**Hardcore mode** is off by default. All colors remain available. Place a diamond on any empty symbol. Counts, checkmarks, highlighting and the target are hidden. The **Undo** button replaces the target and removes one placement at a time, including after reopening the painting. A full board unlocks Replay regardless of the colors used. Switching modes retains your work and restores your previous highlight preference.
 
 Hold the hand button with a finger or hold the space bar while dragging with Apple Pencil to pan in Safari. Lifting the finger or releasing the key ends panning. Normal Pencil taps still place one diamond each. An optional iPad host can pass continuous Apple Pencil Pro squeeze phases to the same control.
 

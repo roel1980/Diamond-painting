@@ -295,14 +295,30 @@ function pair(){
 // A Pencil contact can arrive as a pointer, a stylus touch, or both.
 // Pair only the two reports of the same active contact, never successive
 // taps by time or distance. Moving or lifting the pen never places a stone.
-let penContact=null,penTime=-Infinity,handPointer=null,spaceHeld=false,squeezed=false;
+let penContact=null,penTime=-Infinity,spaceHeld=false,squeezed=false;
 const hand=$('panHold');
-function panHeld(){return squeezed||spaceHeld||handPointer!==null}
+let handPointer=null,handTouch=null,interruptedAt=-Infinity;
+function panHeld(){
+ return squeezed||spaceHeld||handPointer!==null||handTouch!==null||!!penContact?.interruptedPan;
+}
 function refreshPan(){
  hand.setAttribute('aria-pressed',String(panHeld()));
 }
 function resetPen(){
- penContact=null;handPointer=null;spaceHeld=squeezed=false;refreshPan();
+ penContact=null;handPointer=handTouch=null;interruptedAt=-Infinity;
+ spaceHeld=squeezed=false;refreshPan();
+}
+// WebKit can cancel the finger when a Pencil lands. Keep only the
+// overlapping stroke in that case. An actual lift always stops immediately.
+function endHand(cancelled){
+ handTouch=handPointer=null;
+ interruptedAt=cancelled&&!penContact?performance.now():-Infinity;
+ if(penContact)penContact.interruptedPan=cancelled;
+ refreshPan();
+}
+function capture(el,id){
+ // Failed or lost capture must not discard a live touch.
+ try{el.setPointerCapture(id)}catch{}
 }
 // The native iPad host forwards continuous UIPencilInteraction phases.
 // Safari has no supported Pencil squeeze callback. Its controls are momentary too.
@@ -312,11 +328,20 @@ window.luminaPencilSqueeze=held=>{
 };
 hand.onpointerdown=e=>{
  if(!art||e.button!==0||handPointer!==null)return;
- e.preventDefault();hand.setPointerCapture(e.pointerId);handPointer=e.pointerId;refreshPan();
+ e.preventDefault();
+ handPointer=e.pointerId;interruptedAt=-Infinity;refreshPan();
+ capture(hand,e.pointerId);
 };
-hand.onpointerup=hand.onpointercancel=hand.onlostpointercapture=e=>{
- if(handPointer===e.pointerId){handPointer=null;refreshPan()}
-};
+function finishHandPointer(e){
+ if(handPointer!==e.pointerId)return;
+ handPointer=null;
+ if(e.type==='pointercancel'&&handTouch!==null)return;
+ endHand(e.type==='pointercancel');
+}
+hand.onpointerup=hand.onpointercancel=finishHandPointer;
+// Listen outside the button as well if capture is lost during multi-touch.
+window.addEventListener('pointerup',finishHandPointer,true);
+window.addEventListener('pointercancel',finishHandPointer,true);
 hand.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('keydown',e=>{
  if(e.code!=='Space'||!art||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
@@ -334,50 +359,69 @@ function penDown(source,id,event){
   return;
  }
  const p=point(event);
- penContact={[source]:id,last:p};
  penTime=performance.now();
+ penContact={[source]:id,last:p,interruptedPan:penTime-interruptedAt<400};
+ interruptedAt=-Infinity;
+ if(penContact.interruptedPan)refreshPan();
  touches.clear();
  if(!panHeld())place(p.x,p.y);
 }
 function penMove(source,id,event){
  if(!art||penContact?.[source]!==id)return;
- // Prefer pointer coordinates if WebKit also sends stylus touches.
- if(source==='touch'&&penContact.pointer!==undefined)return;
+ // Pointer and stylus moves can arrive independently. Share the last
+ // absolute position so two reports of the same move never add up.
  const p=point(event),previous=penContact.last;
+ if(p.x===previous.x&&p.y===previous.y)return;
  penContact.last=p;
  if(!panHeld())return;
  view.x+=p.x-previous.x;view.y+=p.y-previous.y;
  constrain();redraw();
 }
-function penEnd(source,id){
- if(penContact?.[source]===id)penContact=null;
+function penEnd(source,id,cancelled=false){
+ if(penContact?.[source]!==id)return;
+ if(cancelled&&penContact[source==='pointer'?'touch':'pointer']!==undefined){
+  delete penContact[source];return;
+ }
+ const wasInterrupted=penContact.interruptedPan;
+ penContact=null;
+ if(wasInterrupted)refreshPan();
 }
-// Cancel the native gestures on the drawing surface itself. WebKit can
-// otherwise swallow alternate rapid Pencil taps even with touch-action:none.
+// Track each contact by its original target, even when a single WebKit
+// event reports changes on both the hand button and the drawing surface.
 function handleTouch(e){
  if(!art)return;
- if(e.cancelable)e.preventDefault();
-
+ const start=e.type==='touchstart',move=e.type==='touchmove',cancel=e.type==='touchcancel';
+ for(const t of e.changedTouches){
+  if(t.target!==hand&&t.target!==board)continue;
+  if(e.cancelable)e.preventDefault();
+  if(t.target!==hand)continue;
+  if(start&&handTouch===null){
+   handTouch=t.identifier;interruptedAt=-Infinity;refreshPan();
+  }else if(!start&&!move&&handTouch===t.identifier){
+   handTouch=null;
+   if(!cancel||handPointer===null)endHand(cancel);
+  }
+ }
  for(const t of e.changedTouches){
   if(t.target!==board||t.touchType!=='stylus')continue;
-  if(e.type==='touchstart')penDown('touch',t.identifier,t);
-  else if(e.type==='touchmove')penMove('touch',t.identifier,t);
-  else penEnd('touch',t.identifier);
+  if(start)penDown('touch',t.identifier,t);
+  else if(move)penMove('touch',t.identifier,t);
+  else penEnd('touch',t.identifier,cancel);
  }
 }
 for(const type of ['touchstart','touchmove','touchend','touchcancel'])
- board.addEventListener(type,handleTouch,{passive:false});
+ document.addEventListener(type,handleTouch,{capture:true,passive:false});
 board.onpointerdown=e=>{
  if(!art||e.button!==0)return;
  e.preventDefault();
  if(e.pointerType==='pen'){
-  penDown('pointer',e.pointerId,e);return;
+  penDown('pointer',e.pointerId,e);capture(board,e.pointerId);return;
  }
  // Palm rejection only applies to fingers.
  if(e.pointerType==='touch'&&(e.width>65||performance.now()-penTime<100))return;
  const p=point(e);
- if(!board.hasPointerCapture(e.pointerId))board.setPointerCapture(e.pointerId);
- touches.set(e.pointerId,{...p,initial:p,tap:e.pointerType!=='touch'||prefs.finger});
+ capture(board,e.pointerId);
+ touches.set(e.pointerId,{...p,initial:p,tap:!panHeld()&&(e.pointerType!=='touch'||prefs.finger)});
  if(touches.size>1)for(const t of touches.values())t.tap=false;
 };
 board.onpointermove=e=>{
@@ -396,13 +440,13 @@ board.onpointermove=e=>{
 };
 board.onpointerup=e=>{
  if(e.pointerType==='pen'){penEnd('pointer',e.pointerId);return}
- const t=touches.get(e.pointerId);if(t?.tap&&art)place(t.initial.x,t.initial.y);touches.delete(e.pointerId);
+ const t=touches.get(e.pointerId);if(t?.tap&&art&&!panHeld())place(t.initial.x,t.initial.y);touches.delete(e.pointerId);
 };
 board.onpointercancel=e=>{
- if(e.pointerType==='pen')penEnd('pointer',e.pointerId);
+ if(e.pointerType==='pen')penEnd('pointer',e.pointerId,true);
  touches.delete(e.pointerId);
 };
-board.onlostpointercapture=e=>{if(e.pointerType==='pen')penEnd('pointer',e.pointerId);touches.delete(e.pointerId)};
+board.onlostpointercapture=board.onpointercancel;
 board.oncontextmenu=e=>e.preventDefault();
 board.addEventListener('wheel',e=>{e.preventDefault();const p=point(e);zoom(Math.exp(-e.deltaY*.003),p.x,p.y)},{passive:false});
 for(const type of ['gesturestart','gesturechange','gestureend'])document.addEventListener(type,e=>e.preventDefault(),{passive:false});

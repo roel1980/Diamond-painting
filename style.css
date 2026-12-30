@@ -236,8 +236,12 @@ html:not(.leftHanded).painting{background:linear-gradient(to left,var(--paper) v
  .bottom.tools{gap:4px}
 }
 
+/* Put the hand nearest the palette and the target or Undo opposite it. */
+.leftHanded .bottom.tools,.leftHanded .finishTools,
+html:not(.leftHanded) .bottom.tools>.pill{flex-direction:row-reverse}
 .finishTools{display:flex;align-items:center;gap:10px;flex-shrink:0}
 @media(max-width:550px){
+ .leftHanded .finishTools{flex-direction:column;align-items:flex-start}
  .finishTools{flex-direction:column;align-items:flex-end;gap:8px}
  .bottom.tools{align-items:flex-end}
 }
