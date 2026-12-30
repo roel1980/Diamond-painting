@@ -19,6 +19,7 @@
 <script defer src="gpu.js"></script>
 <script defer src="firebase-config.js"></script>
 <script defer src="account.js"></script>
+<script defer src="show.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -59,7 +60,7 @@
     <input id="stones" type="number" inputmode="numeric" min="0" max="50000" value="15000" aria-describedby="automatic">
     <button data-step="1000" aria-label="More diamonds" data-icon="plus"></button>
    </div>
-   <input type="range" min="0" max="50000" value="15000" aria-label="Diamond count" aria-describedby="automatic">
+   <input type="range" min="0" max="50000" step="1000" value="15000" aria-label="Diamond count" aria-describedby="automatic">
    <small><span>0</span><span>50,000</span></small>
   </div>
   <div class="quantity">
@@ -91,11 +92,24 @@
   </div>
   <div class="bottom tools">
    <div class="pill"><button id="out" data-icon="minus" aria-label="Zoom out"></button><button id="fit" data-icon="fit" aria-label="Fit and straighten"></button><button id="in" data-icon="plus" aria-label="Zoom in"></button></div>
-   <div class="pill"><button id="locate" data-icon="target" aria-label="Find a spot for this color"></button></div>
+   <div class="pill" id="replayPill" hidden><button id="replay" class="playLabel"><span data-icon="play"></span>Replay</button></div>
+   <div class="pill" id="locator"><button id="locate" data-icon="target" aria-label="Find a spot for this color"></button></div>
   </div>
  </div>
  <aside aria-label="Colors"><div id="colors"></div></aside>
 </section>
+<canvas id="fireworks" hidden aria-hidden="true"></canvas>
+<dialog id="movie" aria-labelledby="movieName">
+ <div class="movieHead"><div><small>Replay</small><h2 id="movieName"></h2></div>
+  <button class="round" id="movieClose" data-icon="close" aria-label="Close replay" autofocus></button>
+ </div>
+ <div class="screen"><canvas id="movieCanvas" aria-label="Painting in placement order"></canvas></div>
+ <div class="movieBar">
+  <button class="round" id="moviePlay" aria-label="Pause"></button>
+  <progress id="timeline" max="30000" value="0" aria-label="Replay progress"></progress>
+  <span id="movieTime">0:00 / 0:30</span>
+ </div>
+</dialog>
 <dialog id="modal"><div class="dialogHead"><h2 id="modalTitle"></h2><button class="round" id="close" data-icon="close" aria-label="Close"></button></div><div id="content"></div></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

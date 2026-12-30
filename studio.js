@@ -90,7 +90,7 @@ function draw(now){
  for(let row=top;row<bottom;row++){
   for(let col=left;col<right;col++){
    const i=row*w+col,v=cells[i],filled=done[i];
-   let tile=v===selected&&prefs.mark?2:normal;
+   let tile=v===selected&&highlightEnabled()?2:normal;
    if(filled){
     ctx.fillStyle=baseColors[v];ctx.fillRect(col,row,1,1);
     const t=seeds[i]+moving*(.8+seeds[i]*.5)+.07*Math.sin(col*.12+row*.16);
@@ -118,9 +118,17 @@ function draw(now){
  }
  ctx.restore();
 }
+function highlightEnabled(){return prefs.mark&&!prefs.hardcore}
+function canReplay(p){return !!p?.cells?.length&&p.undo?.length===p.cells.length&&p.done?.length===p.cells.length&&p.done.every(Boolean)}
+function updateTools(){
+ const finished=placed===art.cells.length;
+ $('locator').hidden=prefs.hardcore||finished;
+ $('locate').disabled=prefs.hardcore||!remaining[art.selected];
+ $('replayPill').hidden=!finished||!canReplay(art);
+}
 function updateScores(changed){
  $('score').textContent=percent(placed,art.cells.length)+'  ·  '+fmt(placed)+' / '+fmt(art.cells.length);
- $('locate').disabled=!remaining[art.selected];
+ updateTools();
  const buttons=$('colors').children;
  function updateColor(j){
   const b=buttons[j];
@@ -140,6 +148,7 @@ function select(idx,reveal=false){
  if(reveal)$('colors').children[idx].scrollIntoView({block:'nearest'});
 }
 function locate(){
+ if(!art||prefs.hardcore)return;
  const center=local(view.W/2,view.H/2);
  let target=-1,best=Infinity;
  art.cells.forEach((v,i)=>{
@@ -196,7 +205,7 @@ function place(x,y){
  const i=row*w+col;
  if(done[i])return;
  if(cells[i]!==selected){
-  if(view.s<13)notice('Zoom in or tap the target to find color '+marks[selected]+'.');
+  if(view.s<13)notice(prefs.hardcore?'Zoom in to see the symbols.':'Zoom in or tap the target to find color '+marks[selected]+'.');
   return;
  }
  done[i]=1;gpu?.change(i);art.undo.push(i);placed++;remaining[selected]--;
@@ -207,8 +216,10 @@ function place(x,y){
   else notice('Color '+marks[selected]+' complete. Choose another color.')
  }
  updateScores(selected);redraw();saveArt(art);
+ if(placed===cells.length)finale.start();
 }
 function setStudioMode(value){
+ if(!value)finale.stop();
  bursts.replaceChildren();
  document.documentElement.classList.toggle('painting',value);
  document.querySelector('meta[name=theme-color]').content=value?'#eceaf4':'#faf9fe';
@@ -337,5 +348,6 @@ for(const type of ['gesturestart','gesturechange','gestureend'])document.addEven
 $('fit').onclick=fit;$('locate').onclick=locate;
 $('in').onclick=()=>zoom(1.6);$('out').onclick=()=>zoom(1/1.6);
 $('back').onclick=exitStudio;
+$('replay').onclick=()=>replay.open(art);
 window.addEventListener('pagehide',rememberView);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){penContact=null;touches.clear();rememberView()}});

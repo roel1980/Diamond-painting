@@ -1,5 +1,8 @@
 'use strict';
 const paths={
+ play:'M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z',
+ pause:'M7 5h3v14H7zM14 5h3v14h-3z',
+ again:'M3 11a9 9 0 1 1 2.2 7M3 4v7h7',
  person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4.7 2.5c-1.3.8-1.7 1.1-1.7 2.5M12 17h.01',
  settings:'M9.6 3.4a1.2 1.2 0 0 1 1.2-1.1h2.4a1.2 1.2 0 0 1 1.2 1.1l.3 1.3 2 1.2 1.3-.5a1.2 1.2 0 0 1 1.6.5l1.2 2.2a1.2 1.2 0 0 1-.3 1.6l-1.1.9v2.8l1.1.9a1.2 1.2 0 0 1 .3 1.6l-1.2 2.2a1.2 1.2 0 0 1-1.6.5l-1.3-.5-2 1.2-.3 1.3a1.2 1.2 0 0 1-1.2 1.1h-2.4a1.2 1.2 0 0 1-1.2-1.1l-.3-1.3-2-1.2-1.3.5a1.2 1.2 0 0 1-1.6-.5l-1.2-2.2a1.2 1.2 0 0 1 .3-1.6l1.1-.9v-2.8l-1.1-.9a1.2 1.2 0 0 1-.3-1.6l1.2-2.2A1.2 1.2 0 0 1 6 5.4l1.3.5 2-1.2zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -24,7 +27,7 @@ const items=new Map();
 let db,filter=0,busy=false,timer;
 const modal=$('modal'),content=$('content');
 const allowMotion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-const prefs={leftHanded:false,finger:false,mark:true,sparkle:allowMotion,placementSparkle:allowMotion};
+const prefs={leftHanded:false,finger:false,hardcore:false,fireworkSound:true,mark:true,sparkle:allowMotion,placementSparkle:allowMotion};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('lumina-settings')))}catch{}
 function notice(msg,ms=2500){
  clearTimeout(timer);$('toast').textContent=msg;$('toast').hidden=false;
@@ -41,15 +44,30 @@ modal.onclick=e=>{if(e.target===modal){
  const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 }};
 function help(){
- show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
+ show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. In Hardcore mode, highlights and the target are hidden. In regular mode, tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
 }
 function settings(){
  show('Settings','');
- for(const [key,text] of [['leftHanded','Left-handed mode'],['placementSparkle','Sparkle on placement'],['sparkle','Sparkle while moving'],['mark','Highlight selected color'],['finger','Place diamonds with a finger']]){
-  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs[key];input.setAttribute("role","switch");label.textContent=text;
-  input.onchange=()=>{prefs[key]=input.checked;if(!prefs.placementSparkle)bursts.replaceChildren();root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
-  label.append(input);content.append(label);
+ let markSwitch;
+ function refreshHints(){
+  markSwitch.checked=highlightEnabled();
+  markSwitch.disabled=prefs.hardcore;
+  if(prefs.hardcore)flash=null;
+  if(art)updateTools();
  }
+ for(const [key,text] of [['leftHanded','Left-handed mode'],['placementSparkle','Sparkle on placement'],['sparkle','Sparkle while moving'],['hardcore','Hardcore mode'],['mark','Highlight selected color'],['fireworkSound','Firework sounds'],['finger','Place diamonds with a finger']]){
+  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs[key];input.setAttribute("role","switch");label.textContent=text;
+  if(key==='mark')markSwitch=input;
+  input.onchange=()=>{
+   prefs[key]=input.checked;
+   if(key==='hardcore')refreshHints();
+   if(key==='fireworkSound'&&!input.checked)finale.mute();
+   if(!prefs.placementSparkle)bursts.replaceChildren();
+   root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
+  label.append(input);content.append(label);
+  if(key==='hardcore')content.insertAdjacentHTML('beforeend','<small class="hardInfo">Hides color highlights and the target button on the canvas.</small>');
+ }
+ refreshHints();
  content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors on the right. Turn it off to keep them on the left.</p>');
  if(art)action('My account',()=>{exitStudio();profiles.panel()});
  else{action('My account',profiles.panel);action('Open backup',()=>restore())}
@@ -110,10 +128,10 @@ function changeFilter(i){
 }
 Array.from($('filter').children).forEach((el,i)=>el.onclick=()=>changeFilter(i));
 function coverShine(el,id){
- const c=canvas(720,520),g=c.getContext('2d');el.append(c);let seed=id.charCodeAt(id.length-1)+23;
+ const c=canvas(600,600),g=c.getContext('2d');el.append(c);let seed=id.charCodeAt(id.length-1)+23;
  const rnd=()=>{seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/4294967296};
  for(let i=0;i<36;i++){
-  const x=rnd()*720,y=rnd()*520,r=i<5?9+rnd()*11:2+rnd()*5;
+  const x=rnd()*600,y=rnd()*600,r=i<5?9+rnd()*11:2+rnd()*5;
   g.globalAlpha=.6+rnd()*.4;g.shadowColor='white';g.shadowBlur=r*.9;star(g,x,y,r);
  }
 }
@@ -129,20 +147,18 @@ function renderGallery(){
   const cover=card.querySelector('.cover');
   if(p.demo!==undefined){
    cover.style.backgroundImage='url(gallery.webp)';
-   // Each square in the 3 x 2 sheet is centred in a cropped landscape frame.
-   cover.style.backgroundSize='302% auto';
-   cover.style.backgroundPositionX=['.16%','50%','99.84%'][p.demo%3];
-   const offset=()=>{cover.style.backgroundPositionY=(cover.clientHeight/2-(Math.floor(p.demo/3)+.5)*cover.clientWidth*3.02/3)+'px'};
-   const observer=new ResizeObserver(()=>{if(!cover.isConnected)observer.disconnect();else offset()});observer.observe(cover);
-   coverShine(cover,p.id);
+   // The demo sheet contains three columns and two rows of square covers.
+   cover.style.backgroundPosition=(p.demo%3)*50+'% '+Math.floor(p.demo/3)*100+'%';
   }else{
-   // Keep the entire thumbnail visible, with the sparkle layer inside it.
-   cover.classList.add('photoCover');
-   const picture=document.createElement('span'),img=new Image();
-   img.alt='';img.src=p.thumb;
-   picture.style.setProperty('--ratio',p.w/p.h);
-   picture.append(img);cover.append(picture);
-   coverShine(picture,p.id);
+   const img=new Image();
+   img.alt='';img.src=p.thumb;cover.append(img);
+  }
+  coverShine(cover,p.id);
+  if(count===n&&canReplay(p)){
+   const play=document.createElement('button');
+   play.className='playLabel galleryPlay';play.innerHTML=icon('play')+'Replay';
+   play.setAttribute('aria-label','Replay '+artTitle(p));
+   play.onclick=()=>replay.open(p);card.append(play);
   }
   card.querySelector('b').textContent=artTitle(p);
   card.querySelector('.track i').style.width=count*100/n+'%';
@@ -192,11 +208,14 @@ function manage(p){
 function newID(){return 'photo-'+Date.now()+'-'+Math.random().toString(36).slice(2)}
 const sampleColors=$('sampleColors').getContext('2d');
 [[248,165,47],[249,94,125],[174,80,233],[104,80,238],[52,153,242],[26,189,173]].forEach((color,i)=>gem(sampleColors,31+59*i,36,28,color,i*.27));
+function quantityValue(field,value=field.valueAsNumber){
+ return Number.isFinite(value)?clamp(Math.round(value),0,Number(field.max)):Number(field.defaultValue);
+}
 function linkQuantity(group){
  const field=group.querySelector('input[type=number]'),range=group.querySelector('input[type=range]');
  const buttons=group.querySelectorAll('[data-step]');
  function update(value,commit=true){
-  const n=Number.isFinite(value)?clamp(Math.round(value),0,Number(field.max)):Number(field.defaultValue);
+  const n=quantityValue(field,value);
   if(commit)field.value=n;
   range.value=n;
   range.setAttribute('aria-valuetext',n?fmt(n):'Automatic');
@@ -205,7 +224,7 @@ function linkQuantity(group){
  range.oninput=()=>update(range.valueAsNumber);
  field.oninput=()=>update(field.valueAsNumber,false);
  field.onchange=()=>update(field.valueAsNumber);
- for(const b of buttons)b.onclick=()=>update(range.valueAsNumber+Number(b.dataset.step));
+ for(const b of buttons)b.onclick=()=>update(field.valueAsNumber+Number(b.dataset.step));
  update(Number(field.defaultValue));
  return ()=>update(Number(field.defaultValue));
 }
@@ -229,7 +248,7 @@ function addPattern(p){
 }
 $('photo').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;e.target.value='';
- const [target,colors]=Array.from(document.querySelectorAll('.quantity input[type=range]'),el=>el.valueAsNumber);
+ const target=quantityValue($('stones')),colors=quantityValue($('colorCount'));
  const url=URL.createObjectURL(file),img=new Image();img.src=url;
  $('chooseImage').disabled=true;
  try{

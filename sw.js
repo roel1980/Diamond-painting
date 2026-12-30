@@ -1,5 +1,5 @@
-const version='lumina-diamonds-v10';
-const list=['./','./index.html','./account.html','./style.css','./pattern.js','./gems.js','./studio.js','./gpu.js','./firebase-config.js','./account.js','./firebase.js','./app.js','./gallery.webp','./gem.svg','./400.woff','./700.woff','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const version='lumina-diamonds-v11';
+const list=['./','./index.html','./account.html','./style.css','./pattern.js','./gems.js','./studio.js','./gpu.js','./firebase-config.js','./account.js','./firebase.js','./show.js','./app.js','./gallery.webp','./gem.svg','./400.woff','./700.woff','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version);
  await cache.addAll(list.map(url=>new Request(url,{cache:'reload'})));

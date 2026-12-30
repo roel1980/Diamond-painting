@@ -6,7 +6,7 @@ In Safari on iPad, use **Share → Add to Home Screen**. Launch the app from tha
 
 ## Add artwork
 
-1. Set **Diamond count** from 0 to 50,000 (default 15,000). The grid follows the photo’s aspect ratio, so the final total can differ slightly. Zero uses the available image resolution up to the limit.
+1. Set **Diamond count** from 0 to 50,000 (default 15,000). The slider moves in steps of 1,000. Type a precise target in the number field. Only gallery thumbnails are cropped to squares. The grid follows the photo’s aspect ratio, so the final total can differ slightly. Zero uses the available image resolution up to the limit.
 2. Set **Number of colors** from 0 to 64 (default 64). Zero lets Lumina use up to 64 colors without adding shades to simple images. A specific count uses nearby shades if necessary, with at most one color per cell.
 3. Tap **Choose image** and use Photo Library, Camera or Files on iPad. Lumina creates the pattern on your device. Check the preview and title, then tap **Start painting**.
 
@@ -17,6 +17,14 @@ Use **Settings → Open backup** for an existing .lumina.json file. Its grid, pa
 Select a symbol and tap a matching circle with Apple Pencil. Each tap places one diamond. The number below a symbol shows how many are left. Completed colors get a gray check and the panel stays in place. Choose your next color manually.
 
 Drag with one finger. Pinch or rotate with two. The target finds a remaining spot. The button between minus and plus fits the artwork on screen. Under **Settings**, enable **Left-handed mode** to put the palette on the right, or leave it off for the left. You can also enable finger placement and toggle highlights, placement sparkles and movement sparkles independently.
+
+**Hardcore mode** is off by default. It temporarily disables canvas highlights and hides the target. Turning it off restores your previous highlight preference.
+
+## Finish and replay
+
+Placing the last diamond launches a short fireworks display. Mute it under **Settings → Firework sounds**. Reduced motion uses a still celebration.
+
+**Replay** appears on the canvas and the gallery card only for completed paintings. It draws the saved placement order over 30 seconds. Pause, resume, replay again or close without changing your work.
 
 ## Storage
 

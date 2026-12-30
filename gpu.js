@@ -117,7 +117,7 @@ function makeRenderer(){
    gl.uniform4f(u.camera,x,y,s,a);gl.uniform2f(u.screenSize,W,H);gl.uniform2f(u.dims,w,h);
    gl.uniform1f(u.density,d);gl.uniform1f(u.texH,art.palette.length);
    gl.uniform1f(u.motion,prefs.sparkle?x*.004+y*.002+Math.log(s)*1.44+a*1.1:0);
-   gl.uniform1f(u.selected,prefs.mark?art.selected:-1);
+   gl.uniform1f(u.selected,highlightEnabled()?art.selected:-1);
   }
   gl.disable(gl.BLEND);bind(sheet);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   if(glint&&placed){
