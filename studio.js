@@ -52,18 +52,23 @@ function zoom(factor,x=view.W/2,y=view.H/2){
 function redraw(){
  if(!scheduled){scheduled=true;requestAnimationFrame(draw)}
 }
-// Render one last frame without sparkle after the final camera movement.
-let lastPose=null,sparkling=false,stopSparkle;
+// Only the white glints fade. The facet lighting stays at its final angle.
+const fadeDuration=160;
+let lastPose=null,lastMovement=-Infinity;
+function glintOpacity(now){
+ const t=clamp((now-lastMovement)/fadeDuration,0,1);
+ return 1-t*t*(3-2*t);
+}
 function draw(now){
  scheduled=false;if(!art)return;
  const {W,H,d,x,y,s,a}=view,{w,h,palette,cells,selected,done}=art;
  const pose=[x,y,s,a];
  if(lastPose&&pose.some((v,i)=>v!==lastPose[i])&&prefs.sparkle&&placed){
-  sparkling=true;clearTimeout(stopSparkle);
-  stopSparkle=setTimeout(()=>{sparkling=false;redraw()},75);
+  lastMovement=now;
  }
  lastPose=pose;
- const glint=prefs.sparkle&&sparkling;
+ const glint=prefs.sparkle&&placed?glintOpacity(now):0;
+ if(glint>0)redraw();
  const fast=gpu?.paint(glint)||false;
  $('surface').hidden=$('frame').hidden=!fast;
  if(fast&&!flash){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,board.width,board.height);return}
@@ -100,7 +105,7 @@ function draw(now){
   }
  }
  for(const [gx,gy,intensity] of glints){
-  ctx.globalAlpha=intensity;const r=clamp(9/s,.32,1.15)*(.75+.5*intensity);
+  ctx.globalAlpha=intensity*glint;const r=clamp(9/s,.32,1.15)*(.75+.5*intensity);
   star(ctx,gx,gy,r*1.6,'#ffffff50');star(ctx,gx,gy,r);
  }
  }
@@ -115,17 +120,21 @@ function draw(now){
  }
  ctx.restore();
 }
-function updateScores(){
+function updateScores(changed){
  $('score').textContent=percent(placed,art.cells.length)+'  ·  '+fmt(placed)+' / '+fmt(art.cells.length);
  $('locate').disabled=!remaining[art.selected];
- Array.from($('colors').children).forEach((b,j)=>{
+ const buttons=$('colors').children;
+ function updateColor(j){
+  const b=buttons[j];
   const complete=remaining[j]===0;
   b.classList.toggle('complete',complete);
   b.setAttribute('aria-disabled',complete);
   b.setAttribute('aria-pressed',!complete&&j===art.selected);
   b.querySelector('small').textContent=complete?'✓':fmt(remaining[j]);
   b.setAttribute('aria-label','Color '+marks[j]+(complete?', completed':', '+fmt(remaining[j])+' left'));
- });
+ }
+ if(changed!==undefined)updateColor(changed);
+ else for(let j=0;j<buttons.length;j++)updateColor(j);
 }
 function select(idx,reveal=false){
  art.selected=idx;
@@ -156,19 +165,19 @@ function place(x,y){
   return;
  }
  done[i]=1;gpu?.change(i);art.undo.push(i);placed++;remaining[selected]--;
- flash={i,start:performance.now()};
+ flash=gpu?null:{i,start:performance.now()};
  if(!remaining[selected]){
   if(placed===cells.length){notice('Complete! All '+fmt(placed)+' diamonds are in place.');fit()}
   else notice('Color '+marks[selected]+' complete. Choose another color.')
  }
- updateScores();redraw();saveArt(art);
+ updateScores(selected);redraw();saveArt(art);
 }
 function setStudioMode(value){
  document.documentElement.classList.toggle('painting',value);
  document.querySelector('meta[name=theme-color]').content=value?'#eceaf4':'#faf9fe';
 }
 function openStudio(p){
- clearTimeout(stopSparkle);lastPose=null;sparkling=false;
+ lastPose=null;lastMovement=-Infinity;penContact=null;
  art=p;placed=0;flash=null;touches.clear();
  remaining=p.palette.map(()=>0);
  const colors=$('colors');colors.replaceChildren();
@@ -216,18 +225,54 @@ function pair(){
  const [p,q]=touches.values();
  return {x:(p.x+q.x)/2,y:(p.y+q.y)/2,len:Math.max(1,Math.hypot(q.x-p.x,q.y-p.y)),a:Math.atan2(q.y-p.y,q.x-p.x)};
 }
-let penTime=-Infinity;
+// A Pencil contact can arrive as a pointer, a stylus touch, or both.
+// Pair only the two reports of the same active contact, never successive
+// taps by time or distance. Moving or lifting the pen never places a stone.
+let penContact=null,penTime=-Infinity;
+function penDown(source,id,event){
+ if(!art)return;
+ if(penContact&&penContact[source]===undefined){
+  penContact[source]=id;
+  return;
+ }
+ penContact={[source]:id};
+ penTime=performance.now();
+ touches.clear();
+ const p=point(event);
+ place(p.x,p.y);
+}
+function penEnd(source,id){
+ if(penContact?.[source]===id)penContact=null;
+}
+// Cancel the native gestures on the drawing surface itself. WebKit can
+// otherwise swallow alternate rapid Pencil taps even with touch-action:none.
+function handleTouch(e){
+ if(!art)return;
+ if(e.cancelable)e.preventDefault();
+ if(e.type==='touchmove')return;
+ for(const t of e.changedTouches){
+  if(t.target!==board||t.touchType!=='stylus')continue;
+  if(e.type==='touchstart')penDown('touch',t.identifier,t);
+  else penEnd('touch',t.identifier);
+ }
+}
+for(const type of ['touchstart','touchmove','touchend','touchcancel'])
+ board.addEventListener(type,handleTouch,{passive:false});
 board.onpointerdown=e=>{
  if(!art||e.button!==0)return;
- e.preventDefault();const p=point(e);board.setPointerCapture(e.pointerId);
+ e.preventDefault();
  if(e.pointerType==='pen'){
-  penTime=performance.now();touches.clear();place(p.x,p.y);return;
+  penDown('pointer',e.pointerId,e);return;
  }
+ // Palm rejection only applies to fingers.
  if(e.pointerType==='touch'&&(e.width>65||performance.now()-penTime<100))return;
+ const p=point(e);
+ if(!board.hasPointerCapture(e.pointerId))board.setPointerCapture(e.pointerId);
  touches.set(e.pointerId,{...p,initial:p,tap:e.pointerType!=='touch'||prefs.finger});
  if(touches.size>1)for(const t of touches.values())t.tap=false;
 };
 board.onpointermove=e=>{
+ if(e.pointerType==='pen')return;
  const t=touches.get(e.pointerId);if(!art||!t)return;
  const p=point(e);
  if(touches.size>=2){
@@ -241,9 +286,14 @@ board.onpointermove=e=>{
  }
 };
 board.onpointerup=e=>{
+ if(e.pointerType==='pen'){penEnd('pointer',e.pointerId);return}
  const t=touches.get(e.pointerId);if(t?.tap&&art)place(t.initial.x,t.initial.y);touches.delete(e.pointerId);
 };
-board.onpointercancel=board.onlostpointercapture=e=>touches.delete(e.pointerId);
+board.onpointercancel=e=>{
+ if(e.pointerType==='pen')penEnd('pointer',e.pointerId);
+ touches.delete(e.pointerId);
+};
+board.onlostpointercapture=e=>touches.delete(e.pointerId);
 board.oncontextmenu=e=>e.preventDefault();
 board.addEventListener('wheel',e=>{e.preventDefault();const p=point(e);zoom(Math.exp(-e.deltaY*.003),p.x,p.y)},{passive:false});
 for(const type of ['gesturestart','gesturechange','gestureend'])document.addEventListener(type,e=>e.preventDefault(),{passive:false});
@@ -251,4 +301,4 @@ $('fit').onclick=fit;$('locate').onclick=locate;
 $('in').onclick=()=>zoom(1.6);$('out').onclick=()=>zoom(1/1.6);
 $('back').onclick=exitStudio;
 window.addEventListener('pagehide',rememberView);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){touches.clear();rememberView()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){penContact=null;touches.clear();rememberView()}});

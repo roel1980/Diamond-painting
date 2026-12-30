@@ -10,7 +10,7 @@ function makeRenderer(){
  precision highp int;
  uniform vec4 camera;
  uniform vec2 screenSize, dims;
- uniform float motion, selected, texH, density;
+ uniform float motion, selected, texH, density, glintOpacity;
  uniform highp sampler2D grid, sprites;
  vec2 project(vec2 p){
   float a=camera.w;
@@ -30,7 +30,7 @@ function makeRenderer(){
   }
   gl.linkProgram(prog);
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
-  const names=['camera','screenSize','dims','motion','selected','texH','density','grid','sprites'];
+  const names=['camera','screenSize','dims','motion','selected','texH','density','glintOpacity','grid','sprites'];
   return {prog,u:Object.fromEntries(names.map(k=>[k,gl.getUniformLocation(prog,k)]))};
  }
  const sheet=program(`
@@ -80,7 +80,7 @@ function makeRenderer(){
    vec2 p=abs(gl_PointCoord-.5)*2.;
    float d=length(p);
    float light=exp(-d*d*5.)*.74+pow(max(0.,1.-min(p.x,p.y)*8.),3.)*(1.-d)*2.;
-   pixel=vec4(vec3(1.),intensity*clamp(light,0.,1.));
+   pixel=vec4(vec3(1.),glintOpacity*intensity*clamp(light,0.,1.));
   }`);
  function texture(unit,filter){
   const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -122,7 +122,7 @@ function makeRenderer(){
   gl.disable(gl.BLEND);bind(sheet);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   if(glint&&placed){
    gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-   bind(stars);gl.drawArrays(gl.POINTS,0,w*h);
+   bind(stars);gl.uniform1f(stars.u.glintOpacity,glint);gl.drawArrays(gl.POINTS,0,w*h);
   }
   return true;
  }
