@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Lumina · Pencil-test 16</title>
+<title>Lumina · Pencil-test 17</title>
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;color:#231c40;font:16px/1.45 system-ui,sans-serif;overscroll-behavior:none}
@@ -30,10 +30,10 @@ svg{pointer-events:none}
 </head>
 <body>
 <header>
-<h1>Lumina · Pencil-test 16</h1>
-<p>Houd het handje rechtsonder met je vinger ingedrukt. Versleep het hart met je Pencil. Laat het handje los en tik op een letter om een steentje te plaatsen.</p>
+<h1>Lumina · Pencil-test 17</h1>
+<p>Houd de spatiebalk op je Magic Keyboard ingedrukt en versleep het hart met je Pencil. Laat de spatiebalk los en tik op een letter om een steentje te plaatsen.</p>
 <div id="result">
-<span>Handje <strong id="status">wacht</strong></span>
+<span><span id="source">Spatiebalk</span> <strong id="status">wacht</strong></span>
 <span>Pencil op scherm <strong id="contact">–</strong></span>
 <span>Pencil bewogen <strong id="movement">–</strong></span>
 <span>Verschoven <strong id="distance">0 px</strong></span>
@@ -92,7 +92,7 @@ svg{pointer-events:none}
  }
  paint();
  window.addEventListener('load',paint,{once:true});
- let finger=null,touch=null,held=false,last=null,x=0,y=0,moved=0,tap=null;
+ let finger=null,touch=null,space=false,held=false,last=null,x=0,y=0,moved=0,tap=null;
  function position(){
   const limitX=Math.max(0,(stage.clientWidth+board.clientWidth)/2-72);
   const limitY=Math.max(0,(stage.clientHeight+board.clientHeight)/2-72);
@@ -125,10 +125,11 @@ svg{pointer-events:none}
  function press(){
   if(held)return;
   clear();held=true;
+  get('source').textContent=space?'Spatiebalk':'Handje';
   hand.setAttribute('aria-pressed','true');get('status').textContent='ingedrukt';
  }
  function release(cancel){
-  if(!held)return;
+  if(!held||space)return;
   held=false;finger=touch=last=null;
   get('status').textContent=cancel?'onderbroken':'losgelaten';
   hand.setAttribute('aria-pressed','false');
@@ -175,10 +176,25 @@ svg{pointer-events:none}
    if(sheet.contains(e.target)&&e.target!==hand&&e.target!==get('reset')&&e.cancelable)e.preventDefault();
   },{capture:true,passive:false});
  }
- window.addEventListener('blur',()=>release(true));
+ function isSpace(e){return e.code==='Space'||e.key===' '||e.key==='Spacebar'||e.keyCode===32}
+ window.addEventListener('keydown',e=>{
+  if(!isSpace(e)||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||document.hidden)return;
+  e.preventDefault();
+  if(space||e.repeat)return;
+  space=true;press();
+ },true);
+ window.addEventListener('keyup',e=>{
+  if(!space||!isSpace(e))return;
+  e.preventDefault();space=false;
+  if(finger===null&&touch===null)release(false);
+ },true);
+ function stop(){space=false;release(true)}
+ window.addEventListener('blur',stop);
+ window.addEventListener('pagehide',stop);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  const initial=cells.map(c=>c.filled);
  get('reset').onclick=()=>{
-  release(true);clear();get('status').textContent='wacht';
+  stop();clear();get('source').textContent='Spatiebalk';get('status').textContent='wacht';
   x=y=0;position();cells.forEach((c,i)=>c.filled=initial[i]);paint();
  };
  get('ready').textContent='Dit proefcanvas staat los van je galerij. Je wijzigingen worden niet opgeslagen.';

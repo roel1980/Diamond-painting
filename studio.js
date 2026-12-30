@@ -340,7 +340,7 @@ function beginHand(){
 function endHand(cancelled){
  handTouch=handPointer=null;
  const now=performance.now();
- armed=!!prefs.tapPan&&!cancelled&&!usedHand&&now-pressTime<350;
+ armed=!!prefs.tapPan&&!spaceHeld&&!cancelled&&!usedHand&&now-pressTime<350;
  refreshPan();
 }
 function cancelArmed(){
@@ -391,18 +391,31 @@ document.addEventListener('click',e=>{
  if(e.target!==board&&e.target!==hand)cancelArmed();
 },true);
 window.addEventListener('click',e=>{
- if(holdingHand()&&e.target!==hand&&e.target!==board&&e.target.closest?.('#studio')){
+ if((spaceHeld||holdingHand())&&e.target!==hand&&e.target!==board&&e.target.closest?.('#studio')){
   e.preventDefault();e.stopImmediatePropagation();
  }
 },true);
+// Capture Space before a focused palette or toolbar button can activate.
+// Keep one modifier across repeated keydowns and any number of Pencil lifts.
+function isSpace(e){
+ return e.code==='Space'||e.key===' '||e.key==='Spacebar'||e.keyCode===32;
+}
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape')cancelArmed();
- if(e.code!=='Space'||!art||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
- e.preventDefault();spaceHeld=true;refreshPan();
-});
+ if(!isSpace(e)||!art||document.hidden||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+ if(document.querySelector('dialog[open]')||e.target?.isContentEditable||e.target?.matches?.('input,textarea,select'))return;
+ e.preventDefault();
+ if(spaceHeld||e.repeat)return;
+ armed=false;
+ spaceHeld=true;
+ refreshPan();
+},true);
 window.addEventListener('keyup',e=>{
- if(e.code==='Space'){spaceHeld=false;refreshPan()}
-});
+ if(!spaceHeld||!isSpace(e))return;
+ e.preventDefault();
+ spaceHeld=false;
+ refreshPan();
+},true);
 window.addEventListener('blur',resetPen);
 window.addEventListener('pagehide',resetPen);
 function penDown(source,id,event){
@@ -517,6 +530,7 @@ for(const type of ['touchstart','touchmove','touchend','touchcancel'])
 board.onpointerdown=e=>{
  if(!art||(e.button!==0&&e.pointerType!=='pen'))return;
  e.preventDefault();
+ if(spaceHeld&&e.pointerType==='touch')return;
  if(e.pointerType==='pen'||(holdingHand()&&!(e.width>65))){
   if(e.pointerType!=='pen'&&penContact?.pointer!==undefined)return;
   penDown('pointer',e.pointerId,e);capture(board,e.pointerId);return;
