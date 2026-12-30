@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Lumina · Pencil-test 15</title>
+<title>Lumina · Pencil-test 16</title>
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;color:#231c40;font:16px/1.45 system-ui,sans-serif;overscroll-behavior:none}
@@ -12,7 +12,15 @@ h1{font-size:21px;margin:0}p{margin:6px 0}
 small{color:#665b7a}
 #result{display:flex;gap:6px 30px;flex-wrap:wrap}
 strong{color:#6434d7}
-main{position:relative;flex:1;background-color:#eeecf6;background-image:radial-gradient(#9b8cbf 2px,transparent 2.5px);background-size:28px 28px}
+main{position:relative;flex:1;min-height:0;overflow:hidden;background:#eeecf6}
+#stage{position:absolute;inset:12px 12px calc(100px + env(safe-area-inset-bottom));display:grid;place-items:center;container-type:size}
+canvas{display:block;width:min(100%,1000px);width:min(100cqw,150cqh,1050px);height:auto;max-height:100%;aspect-ratio:3/2;background:white;box-shadow:0 6px 26px #22154622;border-radius:6px;will-change:transform;cursor:crosshair}
+@media(max-height:560px){
+ header{padding:6px 3%;font-size:13px}h1{font-size:16px}p{margin:2px 0}
+ #stage{inset:8px 110px}
+ #sheet button{bottom:8px;height:50px;width:auto;padding:0 15px}
+ #sheet #reset{left:10px}#sheet #hand{right:10px}
+}
 button{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));border:0;height:68px;border-radius:36px;font:inherit;font-weight:650;box-shadow:0 3px 20px #21134025;background:white;color:inherit}
 #hand{right:5%;width:86px;display:grid;place-items:center}
 #hand:active,#hand[aria-pressed=true]{background:#7040de;color:white}
@@ -22,8 +30,8 @@ svg{pointer-events:none}
 </head>
 <body>
 <header>
-<h1>Lumina · Pencil-test 15</h1>
-<p>Houd het handje rechtsonder met je vinger ingedrukt. Sleep met de Pencil over de stippen en laat dan het handje los.</p>
+<h1>Lumina · Pencil-test 16</h1>
+<p>Houd het handje rechtsonder met je vinger ingedrukt. Versleep het hart met je Pencil. Laat het handje los en tik op een letter om een steentje te plaatsen.</p>
 <div id="result">
 <span>Handje <strong id="status">wacht</strong></span>
 <span>Pencil op scherm <strong id="contact">–</strong></span>
@@ -33,16 +41,84 @@ svg{pointer-events:none}
 <small id="ready">Open deze pagina in Safari met JavaScript ingeschakeld.</small>
 </header>
 <main id="sheet">
+<div id="stage"><canvas id="board" width="1512" height="1008" aria-label="Proefcanvas met een roze hart van diamantsteentjes">Proefcanvas met een roze hart</canvas></div>
 <button id="hand" aria-label="Handje vasthouden" aria-pressed="false"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-5.7a1.6 1.6 0 0 1 3.2 0V11 7a1.6 1.6 0 0 1 3.2 0v7c0 5-2.8 8-7 8-3 0-5-1.6-6.5-4L2.6 12a1.7 1.7 0 0 1 2.6-2.1L7 12z"/></svg></button>
 <button id="reset">Opnieuw</button>
 </main>
+<script async src="../gems.js"></script>
 <script>
 (function(){
  const get=id=>document.getElementById(id),hand=get('hand'),sheet=get('sheet');
- let finger=null,touch=null,held=false,last=null,x=0,y=0,moved=0;
+ const board=get('board'),ctx=board.getContext('2d'),stage=get('stage');
+ const heart=[
+  '..PPP...PPP..',
+  '.PRRRP.PRRRP.',
+  'PRWWRRPRRRRRP',
+  'PRWRRRRRRRRRP',
+  'PRRRRRRRRRRDP',
+  'PRRRRRRRRRDDP',
+  '.PRRRRRRRDDP.',
+  '..PRRRRRDDP..',
+  '...PRRRDDP...',
+  '....PRDDP....',
+  '.....PDP.....',
+  '......P......'
+ ];
+ const palette={P:[98,43,142],R:[248,64,123],D:[187,25,99],W:[255,216,231],A:[189,172,251],B:[120,81,210],C:[53,178,181],G:[255,184,47]};
+ const cols=24,rows=16,step=60,left=36,top=24;
+ const cells=Array.from({length:cols*rows},(_,i)=>{
+  const u=i%cols,v=Math.floor(i/cols),mark=heart[v-2]?.[u-5];
+  if(mark&&mark!=='.')return {key:mark,filled:true};
+  const spark=[[3,4],[19,10],[21,3],[6,12]].some(([cx,cy])=>Math.abs(u-cx)+Math.abs(v-cy)<=1);
+  if(spark)return {key:'G',filled:true};
+  return {key:v>13-u*.24?'C':u+v<8?'B':'A',filled:u+v<7||v-u*.14>12.5||u+v>31};
+ });
+ function tile(i){
+  const u=i%cols,v=Math.floor(i/cols),a=left+u*step,b=top+v*step,c=cells[i],rgb=palette[c.key];
+  ctx.fillStyle=c.filled?'rgb('+rgb.map(n=>Math.round(n*.72)).join(',')+')':'#fbfaff';
+  ctx.fillRect(a,b,step,step);
+  if(c.filled&&typeof gem==='function'){gem(ctx,a+30,b+30,28.5,rgb,(i*17%53)/53);return}
+  ctx.beginPath();ctx.arc(a+30,b+30,27,0,Math.PI*2);
+  ctx.fillStyle=c.filled?'rgb('+rgb.join(',')+')':'#f1eff8';ctx.fill();
+  ctx.strokeStyle=c.filled?'#ffffff66':'#d6d1e4';ctx.lineWidth=2;ctx.stroke();
+  if(!c.filled){
+   ctx.fillStyle='#645e75';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.font='bold 27px system-ui,sans-serif';ctx.fillText(c.key,a+30,b+30);
+  }
+ }
+ function paint(){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,board.width,board.height);
+  cells.forEach((_,i)=>tile(i));
+ }
+ paint();
+ window.addEventListener('load',paint,{once:true});
+ let finger=null,touch=null,held=false,last=null,x=0,y=0,moved=0,tap=null;
+ function position(){
+  const limitX=Math.max(0,(stage.clientWidth+board.clientWidth)/2-72);
+  const limitY=Math.max(0,(stage.clientHeight+board.clientHeight)/2-72);
+  x=Math.max(-limitX,Math.min(limitX,x));y=Math.max(-limitY,Math.min(limitY,y));
+  board.style.transform='translate3d('+x+'px,'+y+'px,0)';
+ }
+ window.addEventListener('resize',position);
+ board.addEventListener('pointerdown',e=>{
+  if(held||e.button!==0)return;
+  const r=board.getBoundingClientRect();
+  const u=Math.floor(((e.clientX-r.left)*board.width/r.width-left)/step);
+  const v=Math.floor(((e.clientY-r.top)*board.height/r.height-top)/step);
+  if(u>=0&&u<cols&&v>=0&&v<rows)tap={id:e.pointerId,x:e.clientX,y:e.clientY,i:v*cols+u};
+ });
+ board.addEventListener('pointermove',e=>{
+  if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>7)tap=null;
+ });
+ board.addEventListener('pointercancel',()=>{tap=null});
+ window.addEventListener('pointerup',e=>{
+  if(!tap||tap.id!==e.pointerId)return;
+  const {i,x:ax,y:ay}=tap;tap=null;
+  if(held||Math.hypot(e.clientX-ax,e.clientY-ay)>7)return;
+  cells[i].filled=!cells[i].filled;tile(i);
+ });
  function clear(){
-  x=y=moved=0;last=null;
-  sheet.style.backgroundPosition='0 0';
+  moved=0;last=tap=null;
   get('distance').textContent='0 px';
   get('contact').textContent=get('movement').textContent='–';
  }
@@ -65,7 +141,7 @@ svg{pointer-events:none}
    const dx=p.clientX-last.x,dy=p.clientY-last.y;
    x+=dx;y+=dy;moved+=Math.hypot(dx,dy);
    if(moved>1)get('movement').textContent='ja';
-   sheet.style.backgroundPosition=x+'px '+y+'px';
+   position();
    get('distance').textContent=Math.round(moved)+' px';
   }
   last={x:p.clientX,y:p.clientY};
@@ -96,12 +172,16 @@ svg{pointer-events:none}
      if(end)last=null;else sample(t);
     }
    }
-   if(e.target===sheet&&e.cancelable)e.preventDefault();
+   if(sheet.contains(e.target)&&e.target!==hand&&e.target!==get('reset')&&e.cancelable)e.preventDefault();
   },{capture:true,passive:false});
  }
  window.addEventListener('blur',()=>release(true));
- get('reset').onclick=()=>{release(true);clear();get('status').textContent='wacht'};
- get('ready').textContent='Test klaar voor gebruik. De meting blijft op dit scherm en wordt nergens opgeslagen.';
+ const initial=cells.map(c=>c.filled);
+ get('reset').onclick=()=>{
+  release(true);clear();get('status').textContent='wacht';
+  x=y=0;position();cells.forEach((c,i)=>c.filled=initial[i]);paint();
+ };
+ get('ready').textContent='Dit proefcanvas staat los van je galerij. Je wijzigingen worden niet opgeslagen.';
 })();
 </script>
 </body>
