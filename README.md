@@ -14,11 +14,11 @@ Use **Settings → Open backup** for an existing .lumina.json file. Its grid, pa
 
 ## Paint
 
-Select a symbol and tap a matching circle with Apple Pencil. Each tap places one diamond. The number below a symbol shows how many are left. Completed colors get a gray check and the panel stays in place. Choose your next color manually.
+Select a symbol and tap a matching circle with Apple Pencil. Each tap places one diamond. The number below a symbol shows how many are left. Completed colors get a gray check and the panel stays in place. Press a letter or number on your Magic Keyboard to select the matching color. The up and down arrows move through the palette, including symbols, and scroll the selection into view. They skip completed colors in regular mode.
 
 Drag with one finger. Pinch or rotate with two. The target finds a remaining spot. The button between minus and plus fits the artwork on screen. Under **Settings**, enable **Left-handed mode** to put the palette and zoom controls on the right and the target on the left. Turn it off to mirror the bottom controls and palette. You can also enable finger placement and toggle highlights, placement sparkles and movement sparkles independently.
 
-**Hardcore mode** is off by default. All colors remain available. Place a diamond on any empty symbol. Counts, checkmarks, highlighting and the target are hidden. Tap a placed diamond to restore its original symbol. **Undo** removes the most recent remaining diamond, including after reopening the painting. Replacing a diamond puts it last in the replay. A full board unlocks Replay regardless of the colors used. Switching modes retains your work and restores your previous highlight preference.
+**Hardcore mode** is off by default. All colors remain available. Place a diamond on any empty symbol. Counts, checkmarks, highlighting and the target are hidden. Double-tap a placed diamond to restore its original symbol. The tap that placed it does not count toward the double-tap. **Undo** removes the most recent remaining diamond, including after reopening the painting. Replacing a diamond puts it last in the replay. A full board unlocks Replay regardless of the colors used. Switching modes retains your work and restores your previous highlight preference.
 
 Hold the space bar on your Magic Keyboard to move the canvas with Apple Pencil. You can lift the Pencil and drag again while holding the space bar. Release it to resume placing diamonds with individual taps. An optional iPad host can also enable panning with Apple Pencil Pro squeeze.
 

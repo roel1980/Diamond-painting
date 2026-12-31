@@ -147,9 +147,36 @@ function updateScores(changed){
  else for(let j=0;j<buttons.length;j++)updateColor(j);
 }
 function select(idx,reveal=false){
+ lastDiamondTap=null;
  art.selected=idx;
  updateScores();redraw();
  if(reveal)$('colors').children[idx].scrollIntoView({block:'nearest'});
+}
+function availableColor(idx){
+ return idx>=0&&idx<art.palette.length&&(prefs.hardcore||remaining[idx]>0);
+}
+function chooseColor(idx,reveal=false){
+ if(!availableColor(idx))return;
+ const changed=idx!==art.selected;
+ select(idx,reveal);
+ if(changed)saveArt(art,false);
+}
+function paletteKey(e){
+ const key=e.key||e.code;
+ const step=key==='ArrowDown'?1:key==='ArrowUp'?-1:0;
+ if(step){
+  e.preventDefault();
+  for(let i=art.selected+step;i>=0&&i<art.palette.length;i+=step){
+   if(availableColor(i)){chooseColor(i,true);break}
+  }
+  return;
+ }
+ if(key?.length!==1||e.repeat)return;
+ const symbol=key.toUpperCase();
+ const idx=marks.findIndex(mark=>mark.toUpperCase()===symbol);
+ if(!availableColor(idx))return;
+ e.preventDefault();
+ chooseColor(idx,true);
 }
 function locate(){
  if(!art||prefs.hardcore)return;
@@ -205,12 +232,20 @@ function spotAt(x,y){
  const pt=local(x,y),col=Math.floor(pt.x),row=Math.floor(pt.y);
  return col<0||row<0||col>=art.w||row>=art.h?-1:row*art.w+col;
 }
-function place(x,y){
- if(!art||panHeld()||(!prefs.hardcore&&!remaining[art.selected]))return;
- const i=spotAt(x,y);
- if(i<0)return;
+// Only two taps on an already filled cell count. Placing a diamond
+// is immediate and never counts as the first tap of a removal.
+let lastDiamondTap=null;
+function tapDiamond(i,source,started){
+ const last=lastDiamondTap,now=performance.now();
+ lastDiamondTap=null;
+ if(!prefs.hardcore||!art?.done[i]||panHeld()||now-started>350)return;
+ if(last?.i===i&&last.source===source&&now-last.time<=350)removePlacement(i);
+ else lastDiamondTap={i,source,time:now};
+}
+function place(i){
+ lastDiamondTap=null;
+ if(!art||panHeld()||i<0||art.done[i]||!availableColor(art.selected))return;
  const {w,cells,done,selected}=art;
- if(done[i]){if(prefs.hardcore)removePlacement(i);return}
  const col=i%w,row=Math.floor(i/w);
  const target=cells[i];
  if(!prefs.hardcore&&target!==selected){
@@ -230,6 +265,7 @@ function place(x,y){
  if(placed===cells.length)finale.start();
 }
 function removePlacement(i){
+ lastDiamondTap=null;
  if(!art||!prefs.hardcore||!art.done[i]||panHeld())return;
  // Keep the remaining moves in their original order for Undo and Replay.
  const at=art.undo.lastIndexOf(i);
@@ -275,7 +311,7 @@ function openStudio(p){
   const b=document.createElement('button');b.className='swatch';
   const c=canvas(112,112);gem(c.getContext('2d'),56,56,54,rgb,j*.137);
   const label=document.createElement('span');label.textContent=marks[j];label.append(document.createElement('small'));
-  b.append(c,label);b.onclick=()=>{if(prefs.hardcore||remaining[j]){select(j);saveArt(p,false)}};colors.append(b);
+  b.append(c,label);b.onclick=()=>chooseColor(j);colors.append(b);
  });
  setStudioMode(true);
  $('artName').textContent=artTitle(p);$('home').hidden=true;$('studio').hidden=false;
@@ -309,10 +345,12 @@ function pair(){
 let penContact=null,penTime=-Infinity,spaceHeld=false,squeezed=false;
 function panHeld(){return spaceHeld||squeezed}
 function beginPan(){
+ lastDiamondTap=null;
  if(penContact)penContact.remove=null;
  touches.clear();
 }
 function resetPen(){
+ lastDiamondTap=null;
  penContact=null;
  spaceHeld=squeezed=false;
 }
@@ -336,8 +374,12 @@ function isSpace(e){
  return e.code==='Space'||e.key===' '||e.key==='Spacebar'||e.keyCode===32;
 }
 window.addEventListener('keydown',e=>{
- if(!isSpace(e)||!art||document.hidden||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+ if(!art||document.hidden||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
  if(document.querySelector('dialog[open]')||e.target?.isContentEditable||e.target?.matches?.('input,textarea,select'))return;
+ if(!isSpace(e)){
+  if(!panHeld())paletteKey(e);
+  return;
+ }
  e.preventDefault();
  if(spaceHeld||e.repeat)return;
  spaceHeld=true;
@@ -363,9 +405,9 @@ function penDown(source,id,event){
  touches.clear();
  if(!panHeld()){
   // Defer removal until lift so dragging over an existing stone never erases it.
-  const i=prefs.hardcore?spotAt(p.x,p.y):-1;
-  if(art.done[i])penContact.remove=i;
-  else place(p.x,p.y);
+  const i=spotAt(p.x,p.y);
+  if(prefs.hardcore&&art.done[i])penContact.remove=i;
+  else place(i);
  }
 }
 function penMove(source,id,event){
@@ -375,21 +417,23 @@ function penMove(source,id,event){
  const p=point(event),previous=penContact.last;
  if(p.x===previous.x&&p.y===previous.y)return;
  penContact.last=p;
- if(penContact.remove!==null&&Math.hypot(p.x-penContact.start.x,p.y-penContact.start.y)>7)penContact.remove=null;
+ if(penContact.remove!==null&&Math.hypot(p.x-penContact.start.x,p.y-penContact.start.y)>7){
+  penContact.remove=lastDiamondTap=null;
+ }
  if(!panHeld())return;
  view.x+=p.x-previous.x;view.y+=p.y-previous.y;
  constrain();redraw();
 }
 function penEnd(source,id,cancelled=false,event){
  if(penContact?.[source]!==id)return;
- if(cancelled)penContact.remove=null;
+ if(cancelled)penContact.remove=lastDiamondTap=null;
  if(event&&penContact.remove!==null)penMove(source,id,event);
  if(cancelled&&penContact[source==='pointer'?'touch':'pointer']!==undefined){
   delete penContact[source];return;
  }
  const remove=penContact.remove;
  penContact=null;
- if(!panHeld()&&remove!==null)removePlacement(remove);
+ if(remove!==null)tapDiamond(remove,'pen',penTime);
 }
 // Only recover a missing down from actual pressure/contact, never hover.
 // Keep movement in window capture so a retargeted Pencil can still drag.
@@ -412,6 +456,7 @@ window.addEventListener('pointermove',e=>{
  if(penContact?.pointer===e.pointerId||(e.buttons&1)||e.pressure>0)dragSample('pointer',e.pointerId,e);
 },true);
 window.addEventListener('pointerdown',e=>{
+ if(e.target!==board)lastDiamondTap=null;
  if(e.pointerType!=='pen'||e.target===board||!panHeld()||!art)return;
  // A grouped input stream can target the first finger's element.
  if(overSheet(e))penDown('pointer',e.pointerId,e);
@@ -453,8 +498,11 @@ board.onpointerdown=e=>{
  if(e.pointerType==='touch'&&(e.width>65||performance.now()-penTime<100))return;
  const p=point(e);
  capture(board,e.pointerId);
- touches.set(e.pointerId,{...p,initial:p,tap:!panHeld()&&(e.pointerType!=='touch'||prefs.finger)});
- if(touches.size>1)for(const t of touches.values())t.tap=false;
+ touches.set(e.pointerId,{...p,initial:p,started:performance.now(),tap:!panHeld()&&(e.pointerType!=='touch'||prefs.finger)});
+ if(touches.size>1){
+  lastDiamondTap=null;
+  for(const t of touches.values())t.tap=false;
+ }
 };
 board.onpointermove=e=>{
  if(e.pointerType==='pen'||penContact?.pointer===e.pointerId){penMove('pointer',e.pointerId,e);return}
@@ -467,14 +515,23 @@ board.onpointermove=e=>{
   anchor(pivot,after.x,after.y,view.s*after.len/before.len,view.a+da);
  }else{
   if(t.tap&&Math.hypot(p.x-t.initial.x,p.y-t.initial.y)<5)return;
+  lastDiamondTap=null;
   t.tap=false;view.x+=p.x-t.x;view.y+=p.y-t.y;Object.assign(t,p);constrain();redraw();
  }
 };
 board.onpointerup=e=>{
  if(e.pointerType==='pen'||penContact?.pointer===e.pointerId){penEnd('pointer',e.pointerId,false,e);return}
- const t=touches.get(e.pointerId);if(t?.tap&&art&&!panHeld())place(t.initial.x,t.initial.y);touches.delete(e.pointerId);
+ const t=touches.get(e.pointerId);
+ touches.delete(e.pointerId);
+ if(!t?.tap||!art||panHeld())return;
+ const p=point(e);
+ if(Math.hypot(p.x-t.initial.x,p.y-t.initial.y)>7){lastDiamondTap=null;return}
+ const i=spotAt(t.initial.x,t.initial.y);
+ if(art.done[i])tapDiamond(i,e.pointerType,t.started);
+ else place(i);
 };
 board.onpointercancel=e=>{
+ lastDiamondTap=null;
  if(e.pointerType==='pen'||penContact?.pointer===e.pointerId)penEnd('pointer',e.pointerId,true);
  touches.delete(e.pointerId);
 };
