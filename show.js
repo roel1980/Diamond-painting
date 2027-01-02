@@ -18,8 +18,8 @@ const replay=(()=>{
   // Cache only small pixel tiles, never a frame for each placement.
   const stamp=canvas(tile,tile),g=stamp.getContext('2d',{willReadFrequently:true});
   const tiles=palette.map(rgb=>Array.from({length:4},(_,k)=>{
-   g.fillStyle=tile<4?'rgb('+rgb.join(',')+')':mix(rgb,-.26);g.fillRect(0,0,tile,tile);
-   if(tile>=4)gem(g,tile/2,tile/2,.473*tile,rgb,k/4);
+   g.fillStyle=tile<4||prefs.square?'rgb('+rgb.join(',')+')':mix(rgb,-.26);g.fillRect(0,0,tile,tile);
+   if(tile>=4)previewGem(g,tile/2,tile/2,(prefs.square ? .5 : .473)*tile,rgb,k/4);
    return g.getImageData(0,0,tile,tile);
   }));
   sheet.width=w*tile;sheet.height=h*tile;
@@ -29,7 +29,7 @@ const replay=(()=>{
    drawn=0;ctx.fillStyle='#f6f5f9';ctx.fillRect(0,0,sheet.width,sheet.height);
    if(tile>=4){
     const dot=canvas(tile,tile),d=dot.getContext('2d');
-    d.beginPath();d.arc(tile/2,tile/2,tile*.435,0,tau);
+    d.beginPath();if(prefs.square)d.rect(.5,.5,tile-1,tile-1);else d.arc(tile/2,tile/2,tile*.435,0,tau);
     d.fillStyle='#e7e5ed';d.fill();ctx.fillStyle=ctx.createPattern(dot,'repeat');
     ctx.fillRect(0,0,sheet.width,sheet.height);
    }

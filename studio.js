@@ -81,6 +81,9 @@ function draw(now){
  ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(s,s);ctx.translate(-w/2,-h/2);
  const animation=flash?clamp((now-flash.start)/340,0,1):1;
  if(!fast){
+ // WebGL draws the facets procedurally. Build the heavier Canvas atlas
+ // only when needed, including a lost or unavailable WebGL context.
+ if(!atlas)atlas=spriteSheet(palette);
  ctx.fillStyle='white';const rim=clamp(9/s,.12,2.4);
  ctx.shadowColor='#2211393d';ctx.shadowBlur=15*d;ctx.shadowOffsetY=4*d;ctx.fillRect(-rim,-rim,w+2*rim,h+2*rim);ctx.shadowColor='transparent';
  ctx.imageSmoothingEnabled=false;ctx.drawImage(paper,0,0,w,h);
@@ -92,16 +95,18 @@ function draw(now){
    const i=row*w+col,v=(art.ink||cells)[i],filled=done[i];
    let tile=v===selected&&highlightEnabled()?2:normal;
    if(filled){
-    ctx.fillStyle=baseColors[v];ctx.fillRect(col,row,1,1);
+    if(!prefs.square){ctx.fillStyle=baseColors[v];ctx.fillRect(col,row,1,1)}
     const t=seeds[i]+moving*(.8+seeds[i]*.5)+.07*Math.sin(col*.12+row*.16);
     const phase=t-Math.floor(t);
     tile=3+Math.floor(phase*16);
-    if(glint&&phase<.055&&seeds[i]<.45){
-     const glow=Math.sin(phase*Math.PI/.055)**3;
-     if(glow>.1)glints.push([col+.29,row+.26,glow]);
+    if(glint&&phase<.053&&seeds[i]<.55){
+     const glow=Math.sin(phase*Math.PI/.053)**3,phi=3.98+.93*Math.sin(seeds[i]*19)-a;
+     if(glow>.1)glints.push([col+.5+.335*Math.cos(phi),row+.5+.335*Math.sin(phi),glow]);
     }
-    }
-   ctx.drawImage(atlas,tile*80,v*80,80,80,col,row,1,1);
+   }
+   // Overlap by half a device pixel to seal rotated Canvas tile edges.
+   const pad=prefs.square?Math.min(.1,.25/(s*d)):0;
+   ctx.drawImage(atlas,tile*80,v*80,80,80,col-pad,row-pad,1+2*pad,1+2*pad);
   }
  }
  for(const [gx,gy,intensity] of glints){
@@ -296,7 +301,7 @@ function openStudio(p){
  remaining=p.palette.map(()=>0);
  const colors=$('colors');colors.replaceChildren();
  baseColors=p.palette.map(rgb=>mix(rgb,-.26));
- atlas=spriteSheet(p.palette);
+ atlas=null;
  paper=canvas(p.w,p.h);const g=paper.getContext('2d'),img=g.createImageData(p.w,p.h);
  seeds=new Float32Array(p.cells.length);
  let rnd=14231;
@@ -309,7 +314,7 @@ function openStudio(p){
  if(!gpu)setupRenderer();gpu?.load();
  p.palette.forEach((rgb,j)=>{
   const b=document.createElement('button');b.className='swatch';
-  const c=canvas(112,112);gem(c.getContext('2d'),56,56,54,rgb,j*.137);
+  const c=canvas(112,112);previewGem(c.getContext('2d'),56,56,54,rgb,j*.137);
   const label=document.createElement('span');label.textContent=marks[j];label.append(document.createElement('small'));
   b.append(c,label);b.onclick=()=>chooseColor(j);colors.append(b);
  });

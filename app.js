@@ -18,7 +18,6 @@ function icon(key){
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(key==='more'?3.3:1.9)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>';
 }
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);el.title=el.ariaLabel||''});
-decoration($('jewels').querySelector('canvas'));
 const originalNames=['Bloesem bij Fuji','Toffee in de bloemen','Dansende koi','Langs de kust','Het maanbos','Citroenen van Amalfi'];
 const names=['Blossoms at Mount Fuji','Toffee in Bloom','Dancing Koi','Along the Coast','Moonlit Forest','Amalfi Lemons'];
 const artTitle=p=>p.demo!==undefined&&p.name===originalNames[p.demo]?names[p.demo]:p.name;
@@ -28,8 +27,15 @@ const items=new Map();
 let db,filter=0,busy=false,timer;
 const modal=$('modal'),content=$('content');
 const allowMotion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-const prefs={leftHanded:false,finger:false,hardcore:false,fireworkSound:true,mark:true,sparkle:allowMotion,placementSparkle:allowMotion};
-try{Object.assign(prefs,JSON.parse(localStorage.getItem('lumina-settings')))}catch{}
+const prefs={leftHanded:false,finger:false,hardcore:true,modeVersion:2,square:false,fireworkSound:true,mark:true,sparkle:allowMotion,placementSparkle:allowMotion};
+try{
+ const saved=JSON.parse(localStorage.getItem('lumina-settings'));
+ if(saved){
+  // v19 stored its old default on every settings change.
+  if(saved.modeVersion!==2){delete saved.hardcore;delete saved.modeVersion}
+  Object.assign(prefs,saved);
+ }
+}catch{}
 function notice(msg,ms=2500){
  clearTimeout(timer);$('toast').textContent=msg;$('toast').hidden=false;
  if(ms)timer=setTimeout(()=>$('toast').hidden=true,ms);
@@ -45,7 +51,7 @@ modal.onclick=e=>{if(e.target===modal){
  const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 }};
 function help(){
- show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel or press its letter or number on your keyboard. Use the up and down arrow keys to select the previous or next available color. Tap a matching circle with your Apple Pencil. The number below the symbol shows how many are left. When you see a check mark, choose the next color.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Hold the space bar on your Magic Keyboard and drag with Apple Pencil to move the canvas. Release the space bar to place diamonds again. In regular mode, tap the target to find a spot or the button between minus and plus to fit the artwork on screen.</p><p><strong>Hardcore mode</strong><br>Any color fits any empty spot. Double-tap a placed diamond to remove it. Undo removes the most recent diamond still on the canvas. A full board counts as complete, even with other colors.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
+ show('How to use Lumina','<p><strong>Choose your artwork</strong><br>Tap Add artwork, set the diamond count and number of colors, then tap Choose image. Set either value to 0 to let Lumina choose it for you.</p><p><strong>Place a diamond</strong><br>Choose a color from the side panel or press its letter or number on your keyboard. Use the up and down arrow keys to select the previous or next available color. Tap a spot with your Apple Pencil to place one diamond. Turn on Square diamonds in Settings to switch shapes at any time.</p><p><strong>Move around</strong><br>Drag with one finger. Pinch or rotate with two. Hold the space bar on your Magic Keyboard and drag with Apple Pencil to move the canvas. Release the space bar to place diamonds again. Tap the button between minus and plus to fit the artwork on screen.</p><p><strong>Hardcore mode · Default</strong><br>Any color fits any empty spot. Double-tap a placed diamond to remove it. Undo removes the most recent diamond still on the canvas. A full board counts as complete, even with other colors.</p><p><strong>Easy mode</strong><br>Only matching colors fit. The palette shows remaining counts and check marks. Tap the target to find the next spot. Placed diamonds stay in place.</p><p><strong>Replay</strong><br>Complete a painting to unlock its 30-second replay in the gallery and on the canvas.</p><p><strong>Save your work</strong><br>Use My account to sync across devices. To save a backup, tap the three dots on an artwork in the gallery. To restore it, choose Settings → Open backup.</p><p><strong>On iPad</strong><br>Open Lumina in Safari and choose Share → Add to Home Screen.</p>');
 }
 function settings(){
  show('Settings','');
@@ -56,17 +62,18 @@ function settings(){
   if(prefs.hardcore)flash=null;
   if(art)updateScores();
  }
- for(const [key,text] of [['leftHanded','Left-handed mode'],['placementSparkle','Sparkle on placement'],['sparkle','Sparkle while moving'],['hardcore','Hardcore mode'],['mark','Highlight selected color'],['fireworkSound','Firework sounds'],['finger','Place diamonds with a finger']]){
-  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=prefs[key];input.setAttribute("role","switch");label.textContent=text;
+ for(const [key,text] of [['leftHanded','Left-handed mode'],['placementSparkle','Sparkle on placement'],['sparkle','Sparkle while moving'],['square','Square diamonds'],['hardcore','Easy mode'],['mark','Highlight selected color'],['fireworkSound','Firework sounds'],['finger','Place diamonds with a finger']]){
+  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=key==='hardcore'?!prefs.hardcore:prefs[key];input.setAttribute("role","switch");label.textContent=text;
   if(key==='mark')markSwitch=input;
   input.onchange=()=>{
-   prefs[key]=input.checked;
-   if(key==='hardcore')refreshHints();
+   prefs[key]=key==='hardcore'?!input.checked:input.checked;
+   if(key==='square')refreshDiamondShape();
+   if(key==='hardcore'){lastDiamondTap=null;refreshHints()}
    if(key==='fireworkSound'&&!input.checked)finale.mute();
    if(!prefs.placementSparkle)bursts.replaceChildren();
    root.classList.toggle("leftHanded",prefs.leftHanded);try{localStorage.setItem('lumina-settings',JSON.stringify(prefs))}catch{}redraw()};
   label.append(input);content.append(label);
-  if(key==='hardcore')content.insertAdjacentHTML('beforeend','<small class="hardInfo">Use any color on any empty spot. Double-tap a diamond to remove it or use Undo to remove the last one. No counts, checks, highlights or target.</small>');
+  if(key==='hardcore')content.insertAdjacentHTML('beforeend','<small class="hardInfo">Easy mode accepts matching colors only and shows counts, checks and a target. Leave it off for Hardcore mode, where you can use any color and double-tap a diamond to remove it.</small>');
  }
  refreshHints();
  content.insertAdjacentHTML('beforeend','<p>Left-handed mode puts the colors and zoom controls on the right and the target or Undo on the left. Turn it off to reverse the layout.</p>');
@@ -201,7 +208,20 @@ function manage(p){
 }
 function newID(){return 'photo-'+Date.now()+'-'+Math.random().toString(36).slice(2)}
 const sampleColors=$('sampleColors').getContext('2d');
-[[248,165,47],[249,94,125],[174,80,233],[104,80,238],[52,153,242],[26,189,173]].forEach((color,i)=>gem(sampleColors,31+59*i,36,28,color,i*.27));
+function refreshDiamondShape(){
+ decoration($('jewels').querySelector('canvas'));
+ sampleColors.clearRect(0,0,360,72);
+ [[248,165,47],[249,94,125],[174,80,233],[104,80,238],[52,153,242],[26,189,173]].forEach((color,i)=>previewGem(sampleColors,31+59*i,36,28,color,i*.27));
+ if(!art)return;
+ art.palette.forEach((rgb,j)=>{
+  const c=$('colors').children[j].querySelector('canvas'),g=c.getContext('2d');
+  g.clearRect(0,0,c.width,c.height);
+  previewGem(g,56,56,54,rgb,j*.137);
+ });
+ atlas=null;
+ redraw();
+}
+refreshDiamondShape();
 function quantityValue(field,value=field.valueAsNumber){
  return Number.isFinite(value)?clamp(Math.round(value),0,Number(field.max)):Number(field.defaultValue);
 }
